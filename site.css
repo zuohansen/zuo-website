@@ -41,7 +41,7 @@
   --t3: clamp(2rem, 3.8vw, 2.9rem);
   --t4: clamp(2.6rem, 5.6vw, 4.4rem);
   --header-h: 64px;
-  --top-h: 40px;
+  --top-h: 48px;
   --max: 74rem;
 }
 @media (prefers-color-scheme: dark) {
@@ -153,22 +153,32 @@ p { margin: 0; text-wrap: pretty; }
 }
 /* The home page's account bar sits above the header row. It scrolls away, and the header row stays at the top. */
 .site-header.with-top-bar { top: calc(env(safe-area-inset-top, 0px) - var(--top-h)); }
-.top-bar { border-bottom: 1px solid var(--night-line); }
-.top-bar-inner { display: flex; justify-content: flex-end; align-items: center; gap: 2px; min-height: calc(var(--top-h) - 1px); }
+.top-bar { background: var(--night-2); border-bottom: 1px solid var(--night-line); }
+.top-bar-inner { display: flex; justify-content: flex-end; align-items: center; gap: 8px; min-height: calc(var(--top-h) - 1px); }
+/* Tenant login, Owner login and Vendors: outlined pills with an amber icon, so they stand out (Hansen, 2026-12-11). */
 .top-link {
   display: inline-flex;
   align-items: center;
+  gap: 7px;
   min-height: 34px;
-  padding: 6px 10px;
-  font: 500 0.88rem/1.2 var(--sans);
-  color: var(--night-muted);
+  padding: 6px 14px;
+  font: 600 0.92rem/1.2 var(--sans);
+  color: var(--night-ink);
   text-decoration: none;
-  background: none;
-  border: 0;
-  border-radius: 6px;
+  white-space: nowrap;
+  background: var(--night);
+  border: 1.5px solid rgba(238, 242, 247, 0.4);
+  border-radius: 999px;
   cursor: pointer;
+  transition: border-color 0.15s ease, color 0.15s ease;
 }
-.top-link:hover { color: var(--night-ink); background: var(--night-2); }
+.top-link svg { flex: none; color: var(--lamp); }
+.top-link:hover { color: var(--lamp-hover); border-color: var(--lamp); }
+@media (max-width: 420px) {
+  .top-bar-inner { gap: 6px; justify-content: center; }
+  .top-link { gap: 5px; padding: 6px 10px; font-size: 0.86rem; }
+}
+@media (max-width: 350px) { .top-link svg { display: none; } }
 .header-inner { position: relative; display: flex; align-items: center; gap: 8px 20px; min-height: var(--header-h); }
 .brand { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; margin-right: auto; color: var(--night-ink); text-decoration: none; }
 .brand-mark { color: var(--lamp); flex: none; }
@@ -220,9 +230,22 @@ p { margin: 0; text-wrap: pretty; }
   .main-nav.open { display: flex; }
   .main-nav a, .nav-extra { display: block; text-align: left; padding: 14px 2px; border-bottom: 1px solid var(--night-line); font-size: 1.05rem; }
   .main-nav a[aria-current="true"] { box-shadow: none; color: var(--lamp); }
+  .nav-extra { color: var(--night-ink); font-weight: 600; }
 }
 @media (max-width: 560px) { .brand-sub { display: none; } .brand-name { font-size: 1.15rem; } .header-actions .btn { white-space: nowrap; } }
+.menu-icon { display: none; }
 @media (max-width: 420px) { .brand { gap: 8px; } .brand-name { font-size: 1.05rem; } }
+/* On small phones the Menu button becomes an icon, so the name, "Get started" and Menu stay on one row down to
+   a 320px screen (found at 360px, 2026-12-11). */
+@media (max-width: 400px) {
+  .header-inner { gap: 8px; }
+  .header-actions .btn-sm { padding-inline: 10px; }
+  .menu-btn { padding: 8px 9px; }
+  .menu-icon { display: block; }
+  .menu-text { display: none; }
+}
+@media (max-width: 360px) { .header-inner { padding-inline: 12px; } .brand-name { font-size: 0.98rem; } .header-actions .btn-sm { font-size: 0.9rem; } }
+@media (max-width: 340px) { .brand-mark { display: none; } }
 
 /* Hero: the street at night */
 .hero {
