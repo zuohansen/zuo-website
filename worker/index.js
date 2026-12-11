@@ -7,14 +7,18 @@
 //     so a failed email never loses a lead.
 //   - The vendors page (/vendors) reads open jobs from /api/jobs and posts to /api/vendors. Each answer is saved
 //     first, then emailed, and, when the calendar settings exist, added to Google Calendar as tentative holds.
+//   - Each vendor who sends times is emailed a sign-in link to their vendor page (/vendors/account), where they
+//     upload their estimate after the visit. There are no passwords (see "Vendor accounts" below).
 //
 // Settings, set in Cloudflare and never written in this public file:
-//   LEAD_TO       the email address that receives new leads and vendor times (a secret)
-//   GCAL_SA_KEY   optional: the JSON key of a Google service account, for calendar holds (a secret)
-//   GCAL_ID       optional: the ID of the "Prospect Horizon site visits" calendar shared with that account
+//   LEAD_TO         the email address that receives new leads, vendor times and estimates (a secret)
+//   RESEND_API_KEY  the key for Resend, which emails vendors (a secret). Without it, vendor emails go to the log.
+//   GCAL_SA_KEY     optional: the JSON key of a Google service account, for calendar holds (a secret)
+//   GCAL_ID         optional: the ID of the "Prospect Horizon site visits" calendar shared with that account
 // Bindings, set in wrangler.jsonc:
-//   DB          the database that keeps the leads, the jobs and the vendors' answers
+//   DB          the database that keeps the leads, the jobs, the vendors and their answers
 //   LEAD_EMAIL  Cloudflare's email sender, which only sends to addresses confirmed in Email Routing
+//   ESTIMATES   the file storage (R2) for vendors' estimates
 //   ASSETS      the site's files
 
 import { EmailMessage } from "cloudflare:email";
@@ -64,8 +68,8 @@ export default {
   async fetch(request, env, ctx) {
     const response = await route(request, env, ctx);
     const path = new URL(request.url).pathname;
-    // Staging, the vendors page and the data addresses must never show up in search results.
-    if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|api\/)/.test(path)) return response;
+    // Staging, the vendors pages, the data addresses and the estimate files must never show up in search results.
+    if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|vendor-|api\/|estimates\/)/.test(path)) return response;
     const marked = new Response(response.body, response);
     marked.headers.set("X-Robots-Tag", "noindex, nofollow");
     return marked;
@@ -98,7 +102,33 @@ async function route(request, env, ctx) {
     if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
     return vendorTimes(request, env, ctx);
   }
+
+  // Vendor accounts.
+  if (url.pathname === "/vendors/sign-in") return page(request, url, env, "/vendor-sign-in");
+  if (url.pathname === "/vendors/account") return page(request, url, env, "/vendor-account");
+  if (url.pathname === "/vendors/continue") return continuePage(url);
+  const vendorApi = {
+    "/api/vendor/sign-in": ["POST", () => vendorSignIn(request, env, ctx)],
+    "/api/vendor/session": ["POST", () => vendorSession(request, env)],
+    "/api/vendor/me": ["GET", () => vendorMe(request, env)],
+    "/api/vendor/estimates": ["PUT", () => uploadEstimate(request, url, env)],
+    "/api/vendor/estimates/notify": ["POST", () => notifyEstimates(request, env, ctx)],
+    "/api/vendor/sign-out": ["POST", () => vendorSignOut(request, env)],
+  }[url.pathname];
+  if (vendorApi) {
+    if (request.method !== vendorApi[0]) return reply({ ok: false, error: `Use ${vendorApi[0]}.` }, 405);
+    return vendorApi[1]();
+  }
+  const file = url.pathname.match(/^\/estimates\/(\d+)\/([A-Za-z0-9_-]{20,100})$/);
+  if (file && request.method === "GET") return downloadEstimate(env, Number(file[1]), file[2]);
+
   return env.ASSETS.fetch(request);
+}
+
+// Serves one of the site's files at a different address, such as /vendors/account for vendor-account.html.
+function page(request, url, env, path) {
+  if (request.method !== "GET" && request.method !== "HEAD") return reply({ ok: false, error: "Use GET." }, 405);
+  return env.ASSETS.fetch(new Request(new URL(path, url), request));
 }
 
 // Analytics traffic goes through this site to PostHog, so ad blockers that block posthog.com don't hide visits.
@@ -121,18 +151,19 @@ async function relay(request, url) {
 }
 
 // Checks both forms share. Gives back { stop } with the answer to send right away, or { body } to carry on.
-async function guard(request) {
-  // Only accept forms sent from this site. A browser can send "null" as the origin, which is no web address.
+// Only accept requests sent from this site. A browser can send "null" as the origin, which is no web address.
+function sameOrigin(request) {
   const origin = request.headers.get("Origin");
-  let fromHere = true;
-  if (origin) {
-    try {
-      fromHere = new URL(origin).host === new URL(request.url).host;
-    } catch {
-      fromHere = false;
-    }
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === new URL(request.url).host;
+  } catch {
+    return false;
   }
-  if (!fromHere) return { stop: reply({ ok: false, error: "Wrong site." }, 403) };
+}
+
+async function guard(request) {
+  if (!sameOrigin(request)) return { stop: reply({ ok: false, error: "Wrong site." }, 403) };
 
   let body;
   try {
@@ -315,6 +346,7 @@ async function vendorTimes(request, env, ctx) {
   // Email and calendar in the background, so the vendor sees "Thanks" right away.
   if (env.LEAD_EMAIL && env.LEAD_TO) ctx.waitUntil(notifyVendor(env, id, job, vendor, picked, invited));
   if (env.GCAL_SA_KEY && env.GCAL_ID) ctx.waitUntil(holdOnCalendar(env, id, job, vendor, picked));
+  ctx.waitUntil(welcomeVendor(env, new URL(request.url).origin, job, vendor, picked));
 
   return reply({ ok: true });
 }
@@ -583,6 +615,441 @@ async function mailDomainOk(domain) {
   const a = await ask("A");
   if (!a) return true;
   return (a.Answer || []).some((r) => r.type === 1);
+}
+
+// ---------- Vendor accounts: sign-in links, the vendor page and estimate uploads ----------
+//
+// Vendors never get a password. When they send times, or ask on /vendors/sign-in, we email them a link. The link
+// opens a "Continue" page, and only that page's button signs them in, so email apps that open links to check them
+// can't use the link up. Links and sessions are random; only their SHA-256 hashes are stored, so a copy of the
+// database can't sign anyone in. A vendor sees only the jobs they sent times for, linked by their email address.
+
+const VENDOR_FROM = "Prospect Horizon <vendors@prospecthorizon.properties>";
+const VENDOR_REPLY_TO = "leads@prospecthorizon.properties";
+const SESSION_COOKIE = "ph_vendor";
+const SESSION_DAYS = 30;
+const WELCOME_LINK_DAYS = 7; // the link in the email sent with their times
+const SIGN_IN_LINK_MINUTES = 30; // links asked for on /vendors/sign-in
+const LINKS_PER_HOUR = 3; // the most links one vendor can get in an hour
+const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB per file
+const MAX_FILES = 5; // files per upload
+const UPLOADS_PER_HOUR = 20; // files per vendor and job in an hour
+
+// Saves or updates the vendor (one per email address), and emails them their times with a sign-in link.
+async function welcomeVendor(env, origin, job, vendor, picked) {
+  try {
+    const vendorId = await vendorFor(env, vendor);
+    const link = await newSignInLink(env, origin, vendorId, WELCOME_LINK_DAYS * 86400000);
+    // At most LINKS_PER_HOUR emails an hour per address, so the form can't be used to flood someone's inbox.
+    if (!link) return;
+    const first = vendor.contact_name.split(/\s+/)[0];
+    const lines = [
+      `Hi ${first},`,
+      "",
+      `Thanks for sending your times for "${job.title}" in ${job.city}, ${job.state}. We'll check them against the ` +
+        "tenants' schedule and confirm one visit with you by text or phone.",
+      "",
+      `The times you can arrive (${zoneName(job.timezone)}):`,
+      ...picked.map((w) => `- ${w.day}, ${w.label}`),
+      "",
+      "After the visit, upload your written estimate on your vendor page:",
+      link,
+      "",
+      `This link works once, for ${WELCOME_LINK_DAYS} days. After that, get a new one at ${origin}/vendors/sign-in ` +
+        "with this email address.",
+      "",
+      "Prospect Horizon",
+    ];
+    await sendVendorEmail(env, {
+      to: vendor.email,
+      subject: `${tag(env)}We got your times: ${job.title}, ${job.city}`,
+      text: lines.join("\n"),
+    });
+  } catch (err) {
+    console.error("Vendor welcome failed", err && err.message);
+  }
+}
+
+async function vendorFor(env, details) {
+  const row = await env.DB.prepare(
+    `INSERT INTO vendors (email, business_name, contact_name, phone) VALUES (?, ?, ?, ?)
+     ON CONFLICT(email) DO UPDATE SET business_name = excluded.business_name,
+       contact_name = excluded.contact_name, phone = excluded.phone
+     RETURNING id`
+  ).bind(details.email.toLowerCase(), details.business_name, details.contact_name, details.phone).first();
+  return row.id;
+}
+
+// A new one-time sign-in link, or "" when the vendor already had LINKS_PER_HOUR links in the last hour.
+async function newSignInLink(env, origin, vendorId, lifetimeMs) {
+  const hourAgo = new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const recent = await env.DB.prepare("SELECT count(*) AS n FROM vendor_links WHERE vendor_id = ? AND created_at > ?")
+    .bind(vendorId, hourAgo).first();
+  if (recent.n >= LINKS_PER_HOUR) return "";
+  const token = randomToken();
+  await env.DB.prepare("INSERT INTO vendor_links (vendor_id, token_hash, expires_at) VALUES (?, ?, ?)")
+    .bind(vendorId, await sha256hex(token), new Date(Date.now() + lifetimeMs).toISOString()).run();
+  return `${origin}/vendors/continue?t=${token}`;
+}
+
+// POST /api/vendor/sign-in. The answer is the same whether or not we know the email, so the page can't be used to
+// find out who our vendors are. The email goes out in the background.
+async function vendorSignIn(request, env, ctx) {
+  const { stop, body } = await guard(request);
+  if (stop) return stop;
+  const email = String(body.email || "").trim().slice(0, 200);
+  if (!emailShape(email)) return reply({ ok: false, error: "Some details need fixing.", fields: ["email"] }, 400);
+  const found = await env.DB.prepare("SELECT id, contact_name FROM vendors WHERE email = ?")
+    .bind(email.toLowerCase()).first();
+  if (found) {
+    const origin = new URL(request.url).origin;
+    ctx.waitUntil((async () => {
+      try {
+        const link = await newSignInLink(env, origin, found.id, SIGN_IN_LINK_MINUTES * 60000);
+        if (!link) return;
+        await sendVendorEmail(env, {
+          to: email,
+          subject: `${tag(env)}Your Prospect Horizon sign-in link`,
+          text: [
+            `Hi ${found.contact_name.split(/\s+/)[0]},`,
+            "",
+            "Here is your link to your Prospect Horizon vendor page:",
+            link,
+            "",
+            `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
+            "",
+            "Prospect Horizon",
+          ].join("\n"),
+        });
+      } catch (err) {
+        console.error("Sign-in link failed", err && err.message);
+      }
+    })());
+  }
+  return reply({ ok: true });
+}
+
+// GET /vendors/continue?t=... A small page with no analytics. Its button sends the link to /api/vendor/session.
+function continuePage(url) {
+  const t = url.searchParams.get("t") || "";
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(t)) {
+    return miniPage("Link not complete", "This link isn't complete",
+      `<p>Copy the whole link from the email, or <a href="/vendors/sign-in">get a new link</a>.</p>`, 400);
+  }
+  return miniPage("Continue to your vendor page", "Continue to your vendor page",
+    `<p>Press the button to sign in. You'll stay signed in on this device for ${SESSION_DAYS} days.</p>
+     <form method="post" action="/api/vendor/session"><input type="hidden" name="t" value="${t}">
+     <button class="btn btn-lamp" type="submit">Continue to your vendor page</button></form>`);
+}
+
+// POST /api/vendor/session: uses the link up, starts a 30-day session, and opens the vendor page.
+async function vendorSession(request, env) {
+  if (!sameOrigin(request)) return miniPage("Wrong site", "Wrong site", "<p>Open the link from your email.</p>", 403);
+  let t = "";
+  try {
+    t = String((await request.formData()).get("t") || "");
+  } catch {
+    t = "";
+  }
+  const now = new Date().toISOString();
+  // One statement both checks and uses up the link, so the same link can't work twice.
+  const spent = t && await env.DB.prepare(
+    `UPDATE vendor_links SET used_at = ? WHERE token_hash = ? AND used_at IS NULL AND expires_at > ?
+     RETURNING vendor_id`
+  ).bind(now, await sha256hex(t), now).first();
+  if (!spent) {
+    return miniPage("Link expired", "This link has expired or was already used",
+      `<p><a href="/vendors/sign-in">Get a new link</a>. It takes a few seconds.</p>`, 400);
+  }
+  const session = randomToken();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO vendor_sessions (vendor_id, token_hash, expires_at) VALUES (?, ?, ?)")
+      .bind(spent.vendor_id, await sha256hex(session), new Date(Date.now() + SESSION_DAYS * 86400000).toISOString()),
+    env.DB.prepare("UPDATE vendors SET last_sign_in_at = ? WHERE id = ?").bind(now, spent.vendor_id),
+  ]);
+  return new Response(null, {
+    status: 303,
+    headers: {
+      Location: "/vendors/account?signed_in=1",
+      "Set-Cookie": `${SESSION_COOKIE}=${session}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SESSION_DAYS * 86400}`,
+      "Cache-Control": "no-store",
+    },
+  });
+}
+
+// The signed-in vendor, or null.
+async function currentVendor(request, env) {
+  const match = (request.headers.get("Cookie") || "").match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([A-Za-z0-9_-]+)`));
+  if (!match) return null;
+  return env.DB.prepare(
+    `SELECT v.id, v.email, v.business_name, v.contact_name, v.phone FROM vendor_sessions s
+     JOIN vendors v ON v.id = s.vendor_id WHERE s.token_hash = ? AND s.expires_at > ?`
+  ).bind(await sha256hex(match[1]), new Date().toISOString()).first();
+}
+
+// GET /api/vendor/me: the vendor, each job they sent times for (their latest times), and their uploaded files.
+// The street address isn't sent here; vendors get it with the invite link or the confirmed visit.
+async function vendorMe(request, env) {
+  const vendor = await currentVendor(request, env);
+  if (!vendor) return reply({ ok: false, error: "Sign in first." }, 401);
+  const [{ results: answers }, { results: files }] = await env.DB.batch([
+    env.DB.prepare(
+      `SELECT r.id, r.created_at, j.id AS job_id, j.slug, j.title, j.trade, j.city, j.state, j.zip, j.timezone,
+         j.status, group_concat(s.start_utc, ',') AS starts
+       FROM vendor_responses r JOIN jobs j ON j.id = r.job_id LEFT JOIN vendor_slots s ON s.response_id = r.id
+       WHERE lower(r.email) = ? GROUP BY r.id ORDER BY r.id DESC`
+    ).bind(vendor.email),
+    env.DB.prepare("SELECT id, job_id, file_name, size, created_at FROM estimates WHERE vendor_id = ? ORDER BY id")
+      .bind(vendor.id),
+  ]);
+  const jobs = new Map();
+  for (const a of answers) {
+    if (jobs.has(a.job_id)) continue; // the latest answer for each job counts
+    const starts = (a.starts || "").split(",").filter(Boolean).sort();
+    jobs.set(a.job_id, {
+      slug: a.slug,
+      title: a.title,
+      trade: a.trade,
+      place: `${a.city}, ${a.state} ${a.zip}`,
+      zone: zoneName(a.timezone),
+      open: a.status === "open",
+      sent_at: a.created_at,
+      times: starts.map((s) => windowLabel(s, a.timezone)),
+      files: [],
+    });
+  }
+  for (const f of files) {
+    const job = jobs.get(f.job_id);
+    if (job) job.files.push({ name: f.file_name, size: f.size, uploaded_at: f.created_at });
+  }
+  return reply({
+    ok: true,
+    vendor: { business_name: vendor.business_name, contact_name: vendor.contact_name, email: vendor.email },
+    jobs: [...jobs.values()],
+  });
+}
+
+// "Sat, Dec 12, 11 AM–1 PM" for a window that starts at the given moment.
+function windowLabel(startIso, tz) {
+  const p = zoneParts(Date.parse(startIso), tz);
+  return `${DAY_LABEL.format(new Date(Date.UTC(p.year, p.month - 1, p.day, 12)))}, ${hourRange(p.hour, p.hour + 2)}`;
+}
+
+// PUT /api/vendor/estimates?job=<slug>&name=<file name>, with one file as the body. The file streams straight into
+// storage, then its first bytes are checked: PDF, JPG, PNG and HEIC are kept; anything else is deleted.
+async function uploadEstimate(request, url, env) {
+  if (!sameOrigin(request)) return reply({ ok: false, error: "Wrong site." }, 403);
+  const vendor = await currentVendor(request, env);
+  if (!vendor) return reply({ ok: false, error: "Sign in first." }, 401);
+  const job = await env.DB.prepare(
+    `SELECT j.id, j.slug FROM jobs j WHERE j.slug = ?
+     AND EXISTS (SELECT 1 FROM vendor_responses r WHERE r.job_id = j.id AND lower(r.email) = ?)`
+  ).bind(url.searchParams.get("job") || "", vendor.email).first();
+  if (!job) return reply({ ok: false, error: "That job isn't on your vendor page." }, 403);
+  const size = Number(request.headers.get("Content-Length"));
+  if (!(size > 0) || !request.body) return reply({ ok: false, error: "Send the file." }, 411);
+  if (size > MAX_FILE_BYTES) return reply({ ok: false, error: "Each file can be up to 20 MB.", fields: ["size"] }, 413);
+  const hourAgo = new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const recent = await env.DB.prepare(
+    "SELECT count(*) AS n FROM estimates WHERE vendor_id = ? AND job_id = ? AND created_at > ?"
+  ).bind(vendor.id, job.id, hourAgo).first();
+  if (recent.n >= UPLOADS_PER_HOUR) return reply({ ok: false, error: "Too many files this hour. Try again later." }, 429);
+
+  const name = safeFileName(url.searchParams.get("name") || "");
+  const key = `estimates/${job.slug}/${vendor.id}/${randomToken().slice(0, 16)}-${name}`;
+  const stored = await env.ESTIMATES.put(key, request.body);
+  if (!stored || stored.size > MAX_FILE_BYTES) {
+    await env.ESTIMATES.delete(key);
+    return reply({ ok: false, error: "Each file can be up to 20 MB.", fields: ["size"] }, 413);
+  }
+  const head = await env.ESTIMATES.get(key, { range: { offset: 0, length: 16 } });
+  const type = sniffType(head ? new Uint8Array(await head.arrayBuffer()) : new Uint8Array());
+  if (!type) {
+    await env.ESTIMATES.delete(key);
+    return reply({ ok: false, error: "Upload a PDF, JPG, PNG or HEIC file.", fields: ["type"] }, 415);
+  }
+  const row = await env.DB.prepare(
+    `INSERT INTO estimates (vendor_id, job_id, r2_key, file_name, content_type, size, download_hash)
+     VALUES (?, ?, ?, ?, ?, ?, '') RETURNING id`
+  ).bind(vendor.id, job.id, key, name, type, stored.size).first();
+  return reply({ ok: true, id: row.id });
+}
+
+// "240 KB" or "3.4 MB".
+function fileSize(bytes) {
+  return bytes < 1048576 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1048576).toFixed(1)} MB`;
+}
+
+// The file's real type from its first bytes, or "" if it isn't one we take.
+function sniffType(b) {
+  const at = (i, ...xs) => xs.every((x, k) => b[i + k] === x);
+  if (at(0, 0x25, 0x50, 0x44, 0x46, 0x2d)) return "application/pdf"; // %PDF-
+  if (at(0, 0xff, 0xd8, 0xff)) return "image/jpeg";
+  if (at(0, 0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return "image/png";
+  const brand = String.fromCharCode(...b.slice(8, 12));
+  if (at(4, 0x66, 0x74, 0x79, 0x70) && ["heic", "heix", "hevc", "hevx", "heim", "heis", "mif1", "msf1"].includes(brand)) {
+    return "image/heic"; // iPhone photos
+  }
+  return "";
+}
+
+// Letters, digits, dots, dashes and underscores only, at most 80 characters, keeping the end (the extension).
+function safeFileName(raw) {
+  const name = String(raw).normalize("NFKD").replace(/[^\w. -]+/g, "").trim().replace(/\s+/g, "-")
+    .replace(/^\.+/, "").slice(-80);
+  return name || "estimate";
+}
+
+// POST /api/vendor/estimates/notify {ids, total, note}, after a vendor's files are uploaded. Gives each file a
+// private download link and emails Hansen once for the whole upload.
+async function notifyEstimates(request, env, ctx) {
+  if (!sameOrigin(request)) return reply({ ok: false, error: "Wrong site." }, 403);
+  const vendor = await currentVendor(request, env);
+  if (!vendor) return reply({ ok: false, error: "Sign in first." }, 401);
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return reply({ ok: false, error: "Send JSON." }, 400);
+  }
+  const ids = Array.isArray(body.ids) ? [...new Set(body.ids.map(Number).filter(Number.isInteger))].slice(0, MAX_FILES) : [];
+  if (!ids.length) return reply({ ok: false, error: "No files." }, 400);
+  const total = String(body.total ?? "").trim().slice(0, 40);
+  const note = String(body.note ?? "").trim().slice(0, 1000);
+  const { results: files } = await env.DB.prepare(
+    `SELECT e.id, e.file_name, e.size, e.download_hash, j.title, j.city, j.state FROM estimates e
+     JOIN jobs j ON j.id = e.job_id WHERE e.vendor_id = ? AND e.id IN (${ids.map(() => "?").join(", ")})`
+  ).bind(vendor.id, ...ids).all();
+  const fresh = files.filter((f) => !f.download_hash);
+  if (!fresh.length) return reply({ ok: true, files: 0 });
+
+  const origin = new URL(request.url).origin;
+  const links = [];
+  const updates = [];
+  for (const f of fresh) {
+    const token = randomToken();
+    links.push({ ...f, url: `${origin}/estimates/${f.id}/${token}` });
+    updates.push(env.DB.prepare("UPDATE estimates SET download_hash = ?, total = ?, note = ? WHERE id = ?")
+      .bind(await sha256hex(token), total, note, f.id));
+  }
+  await env.DB.batch(updates);
+  if (env.LEAD_EMAIL && env.LEAD_TO) ctx.waitUntil(notifyEstimateEmail(env, vendor, links, total, note));
+  return reply({ ok: true, files: fresh.length });
+}
+
+async function notifyEstimateEmail(env, vendor, links, total, note) {
+  const first = links[0]; // every file in one upload is for the same job
+  const text = [
+    `${vendor.business_name} uploaded an estimate for "${first.title}" (${first.city}, ${first.state}).`,
+    "",
+    `Contact: ${vendor.contact_name}`,
+    `Phone: ${vendor.phone}`,
+    `Email: ${vendor.email}`,
+    `Total price they gave: ${total || "(not given)"}`,
+    "",
+    "Notes:",
+    note || "(nothing)",
+    "",
+    "Files (each link is private; don't forward it):",
+    ...links.map((l) => `- ${l.file_name} (${fileSize(l.size)})\n  ${l.url}`),
+    "",
+    `Reply to this email to answer ${vendor.contact_name} directly.`,
+  ].join("\n");
+  const subject = `${tag(env)}Estimate from ${vendor.business_name}: ${first.title}`;
+  try {
+    await env.LEAD_EMAIL.send(new EmailMessage(FROM, env.LEAD_TO,
+      rawEmail(env, { replyTo: vendor.email, subject, text, messageId: `estimate-${first.id}` })));
+  } catch (err) {
+    console.error("Estimate email failed", first.id, err && err.message);
+  }
+}
+
+// GET /estimates/<id>/<token>: Hansen's private link to one file. Always a download, never shown in the browser.
+async function downloadEstimate(env, id, token) {
+  const row = await env.DB.prepare("SELECT r2_key, file_name, content_type, download_hash FROM estimates WHERE id = ?")
+    .bind(id).first();
+  if (!row || !row.download_hash || !sameKey(await sha256hex(token), row.download_hash)) {
+    return new Response("Not found.", { status: 404 });
+  }
+  const object = await env.ESTIMATES.get(row.r2_key);
+  if (!object) return new Response("Not found.", { status: 404 });
+  return new Response(object.body, {
+    headers: {
+      "Content-Type": row.content_type,
+      "Content-Disposition": `attachment; filename="${row.file_name}"`,
+      "Content-Length": String(object.size),
+      "X-Content-Type-Options": "nosniff",
+      "Cache-Control": "private, no-store",
+    },
+  });
+}
+
+// POST /api/vendor/sign-out: ends this device's session.
+async function vendorSignOut(request, env) {
+  if (!sameOrigin(request)) return reply({ ok: false, error: "Wrong site." }, 403);
+  const match = (request.headers.get("Cookie") || "").match(new RegExp(`(?:^|;\\s*)${SESSION_COOKIE}=([A-Za-z0-9_-]+)`));
+  if (match) await env.DB.prepare("DELETE FROM vendor_sessions WHERE token_hash = ?").bind(await sha256hex(match[1])).run();
+  return new Response(JSON.stringify({ ok: true }), {
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "Set-Cookie": `${SESSION_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`,
+    },
+  });
+}
+
+// Emails a vendor through Resend. Without the key (local tests), the email is written to the log instead.
+async function sendVendorEmail(env, { to, subject, text }) {
+  if (!env.RESEND_API_KEY) {
+    console.log("VENDOR EMAIL (not sent: no RESEND_API_KEY)\n" + JSON.stringify({ to, subject, text }));
+    return;
+  }
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: VENDOR_FROM, to: [to], reply_to: VENDOR_REPLY_TO, subject, text, html: textToHtml(text) }),
+  });
+  if (!res.ok) console.error("Resend refused the email", res.status, (await res.text()).slice(0, 300));
+}
+
+// The plain-text email as simple HTML: escaped, with line breaks kept and web addresses made clickable.
+function textToHtml(text) {
+  const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const linked = safe.replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`);
+  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">${linked.replace(/\n/g, "<br>")}</div>`;
+}
+
+// A small page built here, with no analytics, for the sign-in link steps.
+function miniPage(title, heading, inner, status = 200) {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Prospect Horizon</title>
+<meta name="robots" content="noindex, nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
+<link rel="stylesheet" href="/site.css">
+<style>.mini{min-height:100vh;display:grid;place-items:center;padding:24px}.mini .lead-form{width:min(460px,100%)}
+.mini h1{font-size:1.6rem}.mini-brand{margin:0;font-family:var(--serif);font-weight:650;color:var(--lamp)}.mini a{color:inherit}.mini .btn{justify-self:start}</style></head>
+<body><main class="contact mini"><div class="lead-form"><p class="mini-brand">Prospect Horizon</p><h1>${heading}</h1>${inner}</div></main></body></html>`;
+  return new Response(html, {
+    status,
+    // "origin" sends only the site's address onward, never the link's code. ("no-referrer" would make Chrome send
+    // "null" as the Origin of the Continue button's post, which the same-site check refuses.)
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "origin" },
+  });
+}
+
+const tag = (env) => (env.ENVIRONMENT === "staging" ? "[STAGING] " : "");
+
+function randomToken() {
+  const bytes = new Uint8Array(32);
+  crypto.getRandomValues(bytes);
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return b64url(btoa(bin));
+}
+
+async function sha256hex(s) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // ---------- Shared helpers ----------

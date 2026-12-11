@@ -1,0 +1,290 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Your vendor page · Prospect Horizon</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+/* "?signed_in=1" comes from the sign-in step. It's noted, then taken out of the address before analytics loads. */
+(() => {
+  const q = new URLSearchParams(location.search);
+  window.__justSignedIn = q.has("signed_in");
+  if (window.__justSignedIn) { q.delete("signed_in"); history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "")); }
+})();
+</script>
+<script>
+/* Analytics (PostHog), on the real site only. Recordings leave out every form and the vendor's jobs, and
+   nothing anyone types is recorded. Speed and network measurements are off, as on /vendors. */
+if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group startSessionRecording stopSessionRecording".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init("phc_khMsPJ73JuxdM8eiqrKekXU2C3fpypFBqDSEwEpiifs2", {
+    api_host: location.origin + "/relay",
+    ui_host: "https://us.posthog.com",
+    person_profiles: "identified_only",
+    capture_pageview: true,
+    capture_pageleave: true,
+    session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form, .vendor-form, .v-account, .contact-copy" },
+    capture_performance: false,
+    autocapture: false, // only the named events below; clicks here could carry a vendor's details
+  });
+  // Tags every event, so staging visits can be filtered out of the real numbers.
+  posthog.register({ environment: /^stag\./.test(location.hostname) ? "staging" : "production" });
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
+<link rel="stylesheet" href="/site.css">
+<style>
+/* The vendor page: the night contact layout, with one card per job. */
+.vendors { min-height: calc(100vh - var(--header-h)); }
+.vendors h1 { font-size: var(--t3); line-height: 1.1; }
+.contact-copy a { color: var(--lamp); }
+.a-jobs { display: grid; gap: 20px; min-width: 0; }
+.a-job { display: grid; gap: 14px; }
+.a-job h2 { font-size: var(--t2); line-height: 1.15; }
+.a-meta { color: var(--muted); font-size: 0.95rem; }
+.a-times summary { cursor: pointer; font-weight: 650; }
+.a-times ul, .a-files { margin: 8px 0 0; padding-left: 1.2em; display: grid; gap: 4px; font-size: 0.95rem; }
+.a-files { padding-left: 0; list-style: none; }
+.a-files li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; padding: 8px 12px; background: var(--tint); border-radius: 8px; overflow-wrap: anywhere; }
+.a-files .a-meta { font-size: 0.88rem; }
+.a-sub { font-family: var(--sans); font-size: 1.05rem; font-weight: 650; letter-spacing: 0; margin: 0; }
+.a-upload { display: grid; gap: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+.a-upload input[type="file"] { padding: 10px; font: inherit; }
+.a-row { display: grid; grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr); gap: 14px; }
+@media (max-width: 560px) { .a-row { grid-template-columns: minmax(0, 1fr); } }
+.a-signout { justify-self: start; }
+</style>
+</head><body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Prospect Horizon home">
+      <svg class="brand-mark" width="22" height="26" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.4 2.2h21.2v2.8H1.4z" fill="currentColor" stroke="none"/><g fill="currentColor" stroke="none"><rect x="3" y="4.8" width="1.6" height="1.5"/><rect x="11.2" y="4.8" width="1.6" height="1.5"/><rect x="19.4" y="4.8" width="1.6" height="1.5"/><rect x="6.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="14.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="6.4" y="15.2" width="3.2" height="5.8" rx="0.3"/><rect x="6.4" y="23.2" width="3.2" height="2" rx="0.3"/><rect x="13.6" y="21.4" width="5" height="1.5" rx="0.3"/><rect x="12.9" y="23.2" width="6.4" height="1.5" rx="0.3"/><rect x="12.2" y="25" width="7.8" height="1.5" rx="0.3"/></g><path d="M3.4 6.2v20.3M20.6 6.2v20.3M0.8 26.5h22.4M14.2 20.4v-3.7a1.9 1.9 0 0 1 3.8 0v3.7"/></svg>
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
+    </a>
+  </div>
+</header>
+
+<main>
+<section class="contact vendors" aria-labelledby="a-title">
+  <div class="wrap form-wrap">
+    <div class="contact-copy">
+      <h1 id="a-title">Your vendor page</h1>
+      <p id="a-who" hidden></p>
+      <p>After your visit, upload your written estimate under the job. A PDF works best. Photos of a paper estimate work too.</p>
+      <p>Questions? Call or text <a href="tel:+14704704669">(470) 470-4669</a>.</p>
+      <button class="btn btn-ghost a-signout" id="a-signout" type="button" hidden>Sign out</button>
+    </div>
+    <div class="a-jobs v-account" id="a-jobs" aria-live="polite">
+      <div class="lead-form"><p id="a-loading">Loading your jobs…</p></div>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
+      <p>Repair-first property management for single-family rentals and multi-family rentals with up to four units. Available in New York City, the Tri-State area and the Atlanta area. Coming soon across the U.S.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/#how">How it works</a>
+      <a href="/vendors">Vendors</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+    <p class="fine">© 2026 Prospect Horizon. We use analytics cookies to see how visitors use this page, so we can improve it.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const track = (name, props) => { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); };
+  if (window.__justSignedIn) track("vendor_signed_in");
+  const MAX_FILES = 5;
+  const MAX_BYTES = 20 * 1024 * 1024;
+  const OK_EXT = /\.(pdf|jpe?g|png|heic|heif)$/i;
+  const el = (tag, attrs, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (k === "class") node.className = v; else if (k === "text") node.textContent = v; else node.setAttribute(k, v);
+    }
+    for (const kid of kids) if (kid) node.append(kid);
+    return node;
+  };
+  const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+  const when = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+  function message(heading, text, link) {
+    const box = el("div", { class: "lead-form" }, el("h2", { text: heading }), el("p", { text }));
+    if (link) box.append(el("p", {}, el("a", { href: link[0], text: link[1], class: "btn btn-lamp" })));
+    $("a-jobs").replaceChildren(box);
+  }
+
+  async function load() {
+    let res;
+    try {
+      res = await fetch("/api/vendor/me", { headers: { Accept: "application/json" }, cache: "no-store" });
+    } catch (err) {
+      message("We couldn't load your page", "Check your connection, then refresh this page.");
+      return;
+    }
+    if (res.status === 401) {
+      message("You're signed out", "Get a sign-in link sent to your email. It takes a few seconds.", ["/vendors/sign-in", "Get a sign-in link"]);
+      $("a-signout").hidden = true;
+      $("a-who").hidden = true;
+      return;
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!data.ok) { message("We couldn't load your page", "Refresh this page in a minute."); return; }
+    $("a-who").textContent = `Signed in as ${data.vendor.business_name} (${data.vendor.email}).`;
+    $("a-who").hidden = false;
+    $("a-signout").hidden = false;
+    if (!data.jobs.length) {
+      message("No jobs yet", "Jobs appear here after you send your times for one.", ["/vendors", "Send your times"]);
+      return;
+    }
+    $("a-jobs").replaceChildren(...data.jobs.map(card));
+  }
+
+  // Groups "Sat, Dec 12, 11 AM–1 PM" labels into one line per day.
+  function byDay(times) {
+    const days = new Map();
+    for (const t of times) {
+      const cut = t.indexOf(",", t.indexOf(",") + 1);
+      const day = t.slice(0, cut);
+      if (!days.has(day)) days.set(day, []);
+      days.get(day).push(t.slice(cut + 2));
+    }
+    return [...days].map(([day, hours]) => `${day}: ${hours.join(", ")}`);
+  }
+
+  function card(job) {
+    const box = el("article", { class: "lead-form a-job" });
+    box.append(
+      el("h2", { text: job.title }),
+      el("p", { class: "a-meta", text: `${job.trade} · ${job.place}` }),
+      el("p", { text: job.open
+        ? "We'll check your times against the tenants' schedule and confirm one visit with you by text or phone."
+        : "This job is closed to new times. You can still upload your estimate." })
+    );
+    if (job.times.length) {
+      const list = el("ul");
+      for (const line of byDay(job.times)) list.append(el("li", { text: line }));
+      box.append(el("details", { class: "a-times" }, el("summary", { text: `Your times (${job.zone})` }), list));
+    }
+    if (job.files.length) {
+      const files = el("ul", { class: "a-files" });
+      for (const f of job.files) {
+        files.append(el("li", {}, el("span", { text: f.name }), el("span", { class: "a-meta", text: `${mb(f.size)}, ${when(f.uploaded_at)}` })));
+      }
+      box.append(el("h3", { class: "a-sub", text: "Your uploaded files" }), files);
+    }
+    box.append(uploadForm(job));
+    return box;
+  }
+
+  let formCount = 0;
+  function uploadForm(job) {
+    const n = ++formCount;
+    const form = el("form", { class: "a-upload", novalidate: "" });
+    const fileField = el("div", { class: "field" },
+      el("label", { for: `a-file-${n}`, text: "Estimate files (PDF, JPG, PNG or HEIC; up to 5 files, 20 MB each)" }),
+      el("input", { id: `a-file-${n}`, type: "file", multiple: "", accept: ".pdf,.jpg,.jpeg,.png,.heic,.heif,application/pdf,image/jpeg,image/png,image/heic,image/heif", "aria-describedby": `a-file-err-${n}` }),
+      el("p", { class: "err", id: `a-file-err-${n}`, hidden: "" })
+    );
+    const totalField = el("div", { class: "field" },
+      el("label", { for: `a-total-${n}`, text: "Total price (optional)" }),
+      el("input", { id: `a-total-${n}`, type: "text", inputmode: "decimal", maxlength: "40", placeholder: "$1,250", autocomplete: "off" })
+    );
+    const noteField = el("div", { class: "field" },
+      el("label", { for: `a-note-${n}`, text: "Notes (optional)" }),
+      el("textarea", { id: `a-note-${n}`, maxlength: "1000", rows: "3" })
+    );
+    const status = el("p", { class: "form-status", role: "status", "aria-live": "polite" });
+    const button = el("button", { class: "btn btn-lamp", type: "submit", text: job.files.length ? "Upload more files" : "Upload estimate" });
+    form.append(el("h3", { class: "a-sub", text: job.files.length ? "Add files" : "Upload your estimate" }), fileField,
+      el("div", { class: "a-row" }, totalField, noteField), button, status);
+
+    const fileInput = fileField.querySelector("input");
+    const fileErr = fileField.querySelector(".err");
+    const problem = (files) => {
+      if (!files.length) return "Choose at least one file.";
+      if (files.length > MAX_FILES) return `Choose up to ${MAX_FILES} files at a time.`;
+      const big = files.find((f) => f.size > MAX_BYTES);
+      if (big) return `${big.name} is ${mb(big.size)}. Each file can be up to 20 MB.`;
+      const odd = files.find((f) => !OK_EXT.test(f.name));
+      if (odd) return `${odd.name} isn't a PDF, JPG, PNG or HEIC file.`;
+      return "";
+    };
+    const showErr = (msg) => {
+      fileErr.textContent = msg;
+      fileErr.hidden = !msg;
+      if (msg) fileInput.setAttribute("aria-invalid", "true"); else fileInput.removeAttribute("aria-invalid");
+    };
+    fileInput.addEventListener("change", () => showErr(problem([...fileInput.files])));
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const files = [...fileInput.files];
+      const msg = problem(files);
+      showErr(msg);
+      if (msg) { fileInput.focus(); return; }
+      button.disabled = true;
+      status.dataset.state = "";
+      const ids = [];
+      try {
+        for (const [i, file] of files.entries()) {
+          status.textContent = `Uploading ${i + 1} of ${files.length}: ${file.name}…`;
+          const res = await fetch(`/api/vendor/estimates?job=${encodeURIComponent(job.slug)}&name=${encodeURIComponent(file.name)}`, {
+            method: "PUT",
+            headers: { "Content-Type": file.type || "application/octet-stream" },
+            body: file,
+          });
+          const out = await res.json().catch(() => ({}));
+          if (res.status === 401) { load(); return; }
+          if (!res.ok || !out.ok) throw new Error(`${file.name}: ${out.error || "the upload didn't finish."}`);
+          ids.push(out.id);
+        }
+        status.textContent = "Letting us know…";
+        const done = await fetch("/api/vendor/estimates/notify", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids, total: form.querySelector(`#a-total-${n}`).value, note: form.querySelector(`#a-note-${n}`).value }),
+        });
+        if (!done.ok) throw new Error("Your files are saved, but we couldn't send the notice. Try uploading again.");
+        track("estimate_uploaded", { job: job.slug, files: ids.length });
+        await load();
+        const head = document.querySelector("#a-jobs .a-job");
+        const note = el("p", { class: "form-status", role: "status", text: `Thanks. We got ${ids.length === 1 ? "your file" : `your ${ids.length} files`}.` });
+        if (head) head.prepend(note);
+      } catch (err) {
+        status.dataset.state = "error";
+        status.textContent = ids.length
+          ? `${err.message} ${ids.length} of ${files.length} files went through.`
+          : err.message;
+        if (ids.length) {
+          fetch("/api/vendor/estimates/notify", { method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ids, total: form.querySelector(`#a-total-${n}`).value, note: form.querySelector(`#a-note-${n}`).value }) });
+        }
+      } finally {
+        button.disabled = false;
+      }
+    });
+    return form;
+  }
+
+  $("a-signout").addEventListener("click", async () => {
+    await fetch("/api/vendor/sign-out", { method: "POST" }).catch(() => {});
+    location.href = "/vendors/sign-in";
+  });
+
+  load();
+})();
+</script>
+</body></html>

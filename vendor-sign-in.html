@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Sign in to your vendor page · Prospect Horizon</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<script>
+/* Analytics (PostHog), on the real site only. Recordings leave out every form and the vendor's jobs, and
+   nothing anyone types is recorded. Speed and network measurements are off, as on /vendors. */
+if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group startSessionRecording stopSessionRecording".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init("phc_khMsPJ73JuxdM8eiqrKekXU2C3fpypFBqDSEwEpiifs2", {
+    api_host: location.origin + "/relay",
+    ui_host: "https://us.posthog.com",
+    person_profiles: "identified_only",
+    capture_pageview: true,
+    capture_pageleave: true,
+    session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form, .vendor-form, .v-account, .contact-copy" },
+    capture_performance: false,
+    autocapture: false, // only the named events below; clicks here could carry a vendor's details
+  });
+  // Tags every event, so staging visits can be filtered out of the real numbers.
+  posthog.register({ environment: /^stag\./.test(location.hostname) ? "staging" : "production" });
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
+<link rel="stylesheet" href="/site.css">
+<style>
+/* The vendor sign-in page: the night contact layout, with one email box. */
+.vendors { min-height: calc(100vh - var(--header-h)); }
+.vendors h1 { font-size: var(--t3); line-height: 1.1; }
+.contact-copy a { color: var(--lamp); }
+.s-done h2 { font-size: var(--t2); }
+.s-done:focus { outline: none; }
+</style>
+</head><body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Prospect Horizon home">
+      <svg class="brand-mark" width="22" height="26" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.4 2.2h21.2v2.8H1.4z" fill="currentColor" stroke="none"/><g fill="currentColor" stroke="none"><rect x="3" y="4.8" width="1.6" height="1.5"/><rect x="11.2" y="4.8" width="1.6" height="1.5"/><rect x="19.4" y="4.8" width="1.6" height="1.5"/><rect x="6.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="14.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="6.4" y="15.2" width="3.2" height="5.8" rx="0.3"/><rect x="6.4" y="23.2" width="3.2" height="2" rx="0.3"/><rect x="13.6" y="21.4" width="5" height="1.5" rx="0.3"/><rect x="12.9" y="23.2" width="6.4" height="1.5" rx="0.3"/><rect x="12.2" y="25" width="7.8" height="1.5" rx="0.3"/></g><path d="M3.4 6.2v20.3M20.6 6.2v20.3M0.8 26.5h22.4M14.2 20.4v-3.7a1.9 1.9 0 0 1 3.8 0v3.7"/></svg>
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
+    </a>
+  </div>
+</header>
+
+<main>
+<section class="contact vendors" aria-labelledby="s-title">
+  <div class="wrap form-wrap">
+    <div class="contact-copy">
+      <h1 id="s-title">Sign in to your vendor page</h1>
+      <p>Enter the email you used when you sent your times. We'll email you a link that signs you in. There's no password to remember.</p>
+      <p>Haven't sent your times yet? <a href="/vendors">Send your times for a job</a>.</p>
+    </div>
+    <form class="lead-form vendor-form" id="s-form" novalidate aria-labelledby="s-title">
+      <p class="preview-note" id="s-preview" hidden>Preview: this page checks your email, but it isn't connected here, so nothing is sent.</p>
+      <div class="field">
+        <label for="s-email">Email</label>
+        <input id="s-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required maxlength="200" data-msg="Enter your email address." aria-describedby="s-email-err">
+        <p class="err" id="s-email-err" hidden></p>
+      </div>
+      <div class="trap" aria-hidden="true">
+        <label for="s-website">Leave this empty</label>
+        <input id="s-website" name="company_website" tabindex="-1" autocomplete="off">
+      </div>
+      <button class="btn btn-lamp" type="submit">Email me a link</button>
+      <p class="form-status" id="s-status" role="status" aria-live="polite"></p>
+    </form>
+    <div class="lead-form s-done" id="s-done" tabindex="-1" hidden>
+      <h2>Check your email</h2>
+      <p>If we have that email address, we sent it a link. The link works once, for 30 minutes.</p>
+      <p>It can take a minute to arrive. If you don't see it, check your spam folder.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
+      <p>Repair-first property management for single-family rentals and multi-family rentals with up to four units. Available in New York City, the Tri-State area and the Atlanta area. Coming soon across the U.S.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/#how">How it works</a>
+      <a href="/vendors">Vendors</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+    <p class="fine">© 2026 Prospect Horizon. We use analytics cookies to see how visitors use this page, so we can improve it.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const track = (name, props) => { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); };
+  // The same email check as the vendors page and the server.
+  function emailShape(v) {
+    if (v.length > 254) return false;
+    const at = v.lastIndexOf("@");
+    if (at < 1) return false;
+    const local = v.slice(0, at);
+    const domain = v.slice(at + 1);
+    if (local.length > 64 || /^\.|\.$|\.\./.test(local)) return false;
+    return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local) &&
+      /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/.test(domain);
+  }
+  const host = location.hostname;
+  const formLive = /(^|\.)prospecthorizon\.properties$/.test(host) || /\.workers\.dev$/.test(host) ||
+    host === "localhost" || host === "127.0.0.1";
+  if (!formLive) $("s-preview").hidden = false;
+  const pageLoaded = Date.now();
+  const email = $("s-email");
+  const showError = (msg) => {
+    $("s-email-err").textContent = msg;
+    $("s-email-err").hidden = !msg;
+    if (msg) email.setAttribute("aria-invalid", "true");
+    else email.removeAttribute("aria-invalid");
+  };
+  email.addEventListener("blur", () => {
+    const v = email.value.trim();
+    if (v || email.hasAttribute("aria-invalid")) showError(!v ? "Enter your email address." : emailShape(v) ? "" : "Enter an email address like name@example.com.");
+  });
+  $("s-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const v = email.value.trim();
+    const msg = !v ? "Enter your email address." : emailShape(v) ? "" : "Enter an email address like name@example.com.";
+    showError(msg);
+    if (msg) { email.focus(); return; }
+    if (!formLive) { $("s-status").textContent = "This preview isn't connected, so nothing was sent."; return; }
+    const button = $("s-form").querySelector("button");
+    button.disabled = true;
+    $("s-status").textContent = "Sending…";
+    try {
+      const res = await fetch("/api/vendor/sign-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: v, company_website: $("s-website").value, elapsed_ms: Date.now() - pageLoaded }),
+      });
+      if (!res.ok) throw new Error("Not sent");
+      $("s-form").hidden = true;
+      $("s-done").hidden = false;
+      $("s-done").focus();
+      track("vendor_sign_in_requested");
+    } catch (err) {
+      $("s-status").dataset.state = "error";
+      $("s-status").textContent = "We couldn't send the link. Check your connection and try again.";
+    } finally {
+      button.disabled = false;
+    }
+  });
+})();
+</script>
+</body></html>

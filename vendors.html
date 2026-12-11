@@ -88,6 +88,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
 .v-review { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 0; }
 .v-review dt { font-weight: 650; }
 .v-review dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.contact-copy > p a { color: var(--lamp); }
 .v-done h2 { font-size: var(--t2); }
 .v-done:focus { outline: none; }
 @media (max-width: 560px) {
@@ -118,9 +119,10 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
         <ol class="next-steps">
           <li>We check your times against the tenants' schedule.</li>
           <li>We confirm one visit with you, with the street address if you don't have it yet.</li>
-          <li>You inspect the job and send a written, itemized estimate.</li>
+          <li>You inspect the job and upload a written, itemized estimate on your vendor page.</li>
         </ol>
       </div>
+      <p>Already sent your times? <a href="/vendors/sign-in">Sign in to your vendor page</a>.</p>
     </div>
     <form class="lead-form vendor-form" id="v-form" novalidate aria-labelledby="v-title">
       <p class="preview-note" id="v-preview" hidden>Preview: this page checks your details, but it isn't connected here, so nothing is sent.</p>
@@ -210,6 +212,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
       <div class="v-step v-done" id="v-done" tabindex="-1" hidden>
         <h2 id="v-done-title">Thanks. We have your times.</h2>
         <p id="v-done-text"></p>
+        <p>Check your email for a link to your vendor page. After the visit, you'll upload your estimate there.</p>
         <p>Need to change something? Send your times again, and we'll use the latest ones.</p>
         <div class="v-actions">
           <button type="button" class="btn btn-quiet" data-go="2">Send different times</button>

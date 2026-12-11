@@ -69,3 +69,49 @@ CREATE TABLE IF NOT EXISTS vendor_slots (
   end_utc           TEXT    NOT NULL,
   calendar_event_id TEXT
 );
+
+-- Vendor accounts (2026-12-11). Vendors sign in with a link emailed to them; there are no passwords. A vendor is
+-- one email address (stored in lower case), and sees the jobs whose answers carry that address. Links and
+-- sessions keep only the SHA-256 hash of their random value.
+CREATE TABLE IF NOT EXISTS vendors (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  email           TEXT    NOT NULL UNIQUE,
+  business_name   TEXT    NOT NULL,
+  contact_name    TEXT    NOT NULL,
+  phone           TEXT    NOT NULL,
+  created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  last_sign_in_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS vendor_links (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  vendor_id  INTEGER NOT NULL REFERENCES vendors(id),
+  token_hash TEXT    NOT NULL UNIQUE,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  expires_at TEXT    NOT NULL,
+  used_at    TEXT
+);
+
+CREATE TABLE IF NOT EXISTS vendor_sessions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  vendor_id  INTEGER NOT NULL REFERENCES vendors(id),
+  token_hash TEXT    NOT NULL UNIQUE,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  expires_at TEXT    NOT NULL
+);
+
+-- One row per uploaded file. The file itself is in the ESTIMATES storage (R2) at r2_key. download_hash is the hash
+-- of the private link emailed to Hansen; it is empty until the upload is finished.
+CREATE TABLE IF NOT EXISTS estimates (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  vendor_id     INTEGER NOT NULL REFERENCES vendors(id),
+  job_id        INTEGER NOT NULL REFERENCES jobs(id),
+  r2_key        TEXT    NOT NULL,
+  file_name     TEXT    NOT NULL,
+  content_type  TEXT    NOT NULL,
+  size          INTEGER NOT NULL,
+  total         TEXT,
+  note          TEXT,
+  download_hash TEXT    NOT NULL DEFAULT '',
+  created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);

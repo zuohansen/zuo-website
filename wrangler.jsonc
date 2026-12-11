@@ -39,6 +39,9 @@
   "send_email": [
     { "name": "LEAD_EMAIL" }
   ],
+  "r2_buckets": [
+    { "binding": "ESTIMATES", "bucket_name": "zuo-estimates" }
+  ],
 
   "env": {
     "staging": {
@@ -63,6 +66,9 @@
       ],
       "send_email": [
         { "name": "LEAD_EMAIL" }
+      ],
+      "r2_buckets": [
+        { "binding": "ESTIMATES", "bucket_name": "zuo-estimates-staging" }
       ]
     }
   }
