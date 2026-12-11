@@ -92,7 +92,7 @@ async function route(request, env, ctx) {
   }
   if (url.pathname === "/api/jobs") {
     if (request.method !== "GET") return reply({ ok: false, error: "Use GET." }, 405);
-    return jobs(url, env);
+    return jobs(request, url, env);
   }
   if (url.pathname === "/api/vendors") {
     if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
@@ -212,8 +212,9 @@ async function notify(env, id, lead) {
 // ---------- Vendors ----------
 
 // Open jobs for the vendors page, each with its arrival windows. The street and access notes come only with the
-// job whose invite key arrived with the request.
-async function jobs(url, env) {
+// job whose invite key arrived with the request. The page sends the key in the X-Invite-Key header, so it never
+// appears in an address that browsers or analytics record.
+async function jobs(request, url, env) {
   const [{ results: open }, { results: tenant }] = await env.DB.batch([
     env.DB.prepare("SELECT * FROM jobs WHERE status = 'open' ORDER BY id"),
     env.DB.prepare(
@@ -221,7 +222,7 @@ async function jobs(url, env) {
     ),
   ]);
   const wanted = url.searchParams.get("job") || "";
-  const key = url.searchParams.get("k") || "";
+  const key = request.headers.get("X-Invite-Key") || "";
   const now = Date.now();
   return reply({
     ok: true,

@@ -27,7 +27,8 @@
 </script>
 <script>
 /* Analytics (PostHog), on the real site only. Recordings leave out the vendor form entirely, and nothing
-   anyone types is recorded. */
+   anyone types is recorded. Speed and network measurements are off on this page: PostHog's speed events
+   report the address the page was opened with, invite key included (found on staging, 2026-12-11). */
 if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
   !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group startSessionRecording stopSessionRecording".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
   posthog.init("phc_khMsPJ73JuxdM8eiqrKekXU2C3fpypFBqDSEwEpiifs2", {
@@ -37,6 +38,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     capture_pageview: true,
     capture_pageleave: true,
     session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form, .vendor-form" },
+    capture_performance: false,
   });
   // Tags every event, so staging visits can be filtered out of the real numbers.
   posthog.register({ environment: /^stag\./.test(location.hostname) ? "staging" : "production" });
@@ -303,10 +305,11 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     const select = $("v-job");
     const keep = new Set(chosen());
     try {
-      const q = new URLSearchParams();
-      if (invite.job) q.set("job", invite.job);
-      if (invite.k) q.set("k", invite.k);
-      const res = await fetch("/api/jobs" + (q.toString() ? "?" + q : ""), { headers: { Accept: "application/json" } });
+      // The invite key travels in a header, never in an address, so nothing that records addresses sees it.
+      const q = invite.job ? "?" + new URLSearchParams({ job: invite.job }) : "";
+      const headers = { Accept: "application/json" };
+      if (invite.k) headers["X-Invite-Key"] = invite.k;
+      const res = await fetch("/api/jobs" + q, { headers });
       const out = await res.json();
       if (!res.ok || !out.ok) throw new Error("Jobs didn't load");
       jobs = out.jobs || [];
