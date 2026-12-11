@@ -1,18 +1,34 @@
 // Cloudflare settings for the website. The email address that receives leads is a secret set in Cloudflare
 // (LEAD_TO), so it never appears in this public file.
+//
+// Two copies of the site run from this file:
+//   production  prospecthorizon.properties       `npx wrangler deploy`, or a push to the `main` branch
+//   staging     stag.prospecthorizon.properties  `npx wrangler deploy --env staging`, or a push to `staging`
+// Each has its own database, so test leads never mix with real ones. The old zuopropertymanagement.com
+// addresses stay attached so the script can send their visitors to the new domain.
 {
   "name": "zuo-website",
   "main": "worker/index.js",
   "compatibility_date": "2026-10-01",
   "workers_dev": false,
+  // The script runs before every file, so it can redirect the old addresses.
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "observability": {
+    "enabled": true
+  },
+
+  // Production
   "routes": [
+    { "pattern": "prospecthorizon.properties", "custom_domain": true },
+    { "pattern": "www.prospecthorizon.properties", "custom_domain": true },
     { "pattern": "zuopropertymanagement.com", "custom_domain": true },
     { "pattern": "www.zuopropertymanagement.com", "custom_domain": true }
   ],
-  "assets": {
-    "directory": ".",
-    "binding": "ASSETS"
-  },
+  "vars": { "ENVIRONMENT": "production" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -21,11 +37,33 @@
     }
   ],
   "send_email": [
-    {
-      "name": "LEAD_EMAIL"
-    }
+    { "name": "LEAD_EMAIL" }
   ],
-  "observability": {
-    "enabled": true
+
+  "env": {
+    "staging": {
+      "name": "zuo-website-staging",
+      // On staging, the script runs before every file, so it can tell search engines not to list the page.
+      "assets": {
+        "directory": ".",
+        "binding": "ASSETS",
+        "run_worker_first": true
+      },
+      "routes": [
+        { "pattern": "stag.prospecthorizon.properties", "custom_domain": true },
+        { "pattern": "stag.zuopropertymanagement.com", "custom_domain": true }
+      ],
+      "vars": { "ENVIRONMENT": "staging" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "zuo-leads-staging",
+          "database_id": "e6045dc1-643b-4d61-aac7-d420f0a428d1"
+        }
+      ],
+      "send_email": [
+        { "name": "LEAD_EMAIL" }
+      ]
+    }
   }
 }

@@ -1,6 +1,7 @@
-// Zuo Property Management website: serves the page and receives the contact form.
+// Prospect Horizon website: serves the page and receives the contact form.
 //
-// Cloudflare runs this script for any address that isn't a file in the site, so the page itself is served
+// Cloudflare runs this script before every request. Visitors to the old Zuo Property Management addresses are
+// sent to the same page on prospecthorizon.properties; everything else that is a file in the site is served
 // straight from the files. The form posts to /api/contact. Each lead is saved to the database first, then
 // emailed, so a failed email never loses a lead.
 //
@@ -13,7 +14,18 @@
 
 import { EmailMessage } from "cloudflare:email";
 
+// Lead emails still go out from the old domain, where Email Routing is set up. Switch this once Email Routing is
+// turned on for prospecthorizon.properties.
 const FROM = "leads@zuopropertymanagement.com";
+
+// The business was renamed Prospect Horizon on 2026-12-10. Each old address sends visitors to the same page on
+// the new one, and www goes to the main address.
+const MOVED = {
+  "zuopropertymanagement.com": "prospecthorizon.properties",
+  "www.zuopropertymanagement.com": "prospecthorizon.properties",
+  "www.prospecthorizon.properties": "prospecthorizon.properties",
+  "stag.zuopropertymanagement.com": "stag.prospecthorizon.properties",
+};
 
 // Longest value each field may hold, and which fields must be filled.
 const LIMITS = {
@@ -33,17 +45,35 @@ const CHANNELS = {
 
 export default {
   async fetch(request, env, ctx) {
-    const url = new URL(request.url);
-    const channel = CHANNELS[url.pathname.replace(/\/+$/, "").toLowerCase()];
-    if (channel) return Response.redirect(`${url.origin}/?${channel}`, 302);
-    if (url.pathname.startsWith(RELAY + "/")) return relay(request, url);
-    if (url.pathname === "/api/contact") {
-      if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
-      return contact(request, env, ctx);
-    }
-    return env.ASSETS.fetch(request);
+    const response = await route(request, env, ctx);
+    if (env.ENVIRONMENT !== "staging") return response;
+    // Staging must never show up in search results.
+    const marked = new Response(response.body, response);
+    marked.headers.set("X-Robots-Tag", "noindex, nofollow");
+    return marked;
   },
 };
+
+async function route(request, env, ctx) {
+  const url = new URL(request.url);
+  const moved = MOVED[url.hostname];
+  if (moved) {
+    url.protocol = "https:";
+    url.hostname = moved;
+    url.port = "";
+    // 301 for page visits; 308 keeps a form post a post.
+    const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
+    return Response.redirect(url.toString(), status);
+  }
+  const channel = CHANNELS[url.pathname.replace(/\/+$/, "").toLowerCase()];
+  if (channel) return Response.redirect(`${url.origin}/?${channel}`, 302);
+  if (url.pathname.startsWith(RELAY + "/")) return relay(request, url);
+  if (url.pathname === "/api/contact") {
+    if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
+    return contact(request, env, ctx);
+  }
+  return env.ASSETS.fetch(request);
+}
 
 // Analytics traffic goes through this site to PostHog, so ad blockers that block posthog.com don't hide visits.
 // The page's own files come from PostHog's file host; everything else goes to its data host.
@@ -128,9 +158,10 @@ async function notify(env, id, lead) {
     "Reply to this email to answer the owner directly.",
   ].join("\n");
 
-  const subject = `New lead: ${lead.first_name} ${lead.last_name}, ${lead.city}, ${lead.state}`;
+  const tag = env.ENVIRONMENT === "staging" ? "[STAGING] " : "";
+  const subject = `${tag}New lead: ${lead.first_name} ${lead.last_name}, ${lead.city}, ${lead.state}`;
   const raw = [
-    `From: Zuo website <${FROM}>`,
+    `From: Prospect Horizon website <${FROM}>`,
     `To: <${env.LEAD_TO}>`,
     `Reply-To: <${lead.email}>`,
     `Subject: ${encodeHeader(subject)}`,

@@ -1,11 +1,14 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><!-- standalone -->
-<title>Zuo Property Management</title>
-<link rel="canonical" href="https://zuopropertymanagement.com/">
-<script>/* The old GitHub Pages copy sends visitors to the real site. */ if (/\.github\.io$/.test(location.hostname)) location.replace("https://zuopropertymanagement.com/" + location.hash);</script>
+<title>Prospect Horizon</title>
+<link rel="canonical" href="https://prospecthorizon.properties/">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* The old GitHub Pages copy sends visitors to the real site. */ if (/\.github\.io$/.test(location.hostname)) location.replace("https://prospecthorizon.properties/" + location.hash);</script>
 <script>
 /* Analytics (PostHog), on the real site only. Recordings leave out the contact and log-in forms entirely,
    and nothing anyone types is recorded. */
-if (/(^|\.)zuopropertymanagement\.com$/.test(location.hostname)) {
+if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
   !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group startSessionRecording stopSessionRecording".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
   posthog.init("phc_khMsPJ73JuxdM8eiqrKekXU2C3fpypFBqDSEwEpiifs2", {
     api_host: location.origin + "/relay",
@@ -15,6 +18,8 @@ if (/(^|\.)zuopropertymanagement\.com$/.test(location.hostname)) {
     capture_pageleave: true,
     session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form" },
   });
+  // Tags every event, so staging visits can be filtered out of the real numbers.
+  posthog.register({ environment: /^stag\./.test(location.hostname) ? "staging" : "production" });
 }
 </script>
 <meta name="description" content="Repair-first property management for single-family rentals and multi-family rentals with up to four units, in New York City, the Tri-State area and the Atlanta area.">
@@ -238,7 +243,8 @@ p { margin: 0; text-wrap: pretty; }
   .main-nav a, .nav-login { display: block; text-align: left; padding: 14px 2px; border-bottom: 1px solid var(--night-line); font-size: 1.05rem; }
   .main-nav a[aria-current="true"] { box-shadow: none; color: var(--lamp); }
 }
-@media (max-width: 560px) { .brand-sub { display: none; } }
+@media (max-width: 560px) { .brand-sub { display: none; } .brand-name { font-size: 1.15rem; } .header-actions .btn { white-space: nowrap; } }
+@media (max-width: 420px) { .brand { gap: 8px; } .brand-name { font-size: 1.05rem; } }
 
 /* Hero: the street at night */
 .hero {
@@ -581,13 +587,9 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
 
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="#home" aria-label="Zuo Property Management, back to top">
-      <svg class="brand-mark" width="22" height="26" viewBox="0 0 24 28" aria-hidden="true">
-        <path d="M3 26V10a9 9 0 0 1 18 0v16" fill="none" stroke="currentColor" stroke-width="2.6"/>
-        <path d="M0 26.5h24" fill="none" stroke="currentColor" stroke-width="2.6"/>
-        <circle cx="16" cy="17" r="1.8" fill="currentColor"/>
-      </svg>
-      <span class="brand-text"><span class="brand-name">Zuo</span><span class="brand-sub">Property Management</span></span>
+    <a class="brand" href="#home" aria-label="Prospect Horizon, back to top">
+      <svg class="brand-mark" width="22" height="26" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.4 2.2h21.2v2.8H1.4z" fill="currentColor" stroke="none"/><g fill="currentColor" stroke="none"><rect x="3" y="4.8" width="1.6" height="1.5"/><rect x="11.2" y="4.8" width="1.6" height="1.5"/><rect x="19.4" y="4.8" width="1.6" height="1.5"/><rect x="6.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="14.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="6.4" y="15.2" width="3.2" height="5.8" rx="0.3"/><rect x="6.4" y="23.2" width="3.2" height="2" rx="0.3"/><rect x="13.6" y="21.4" width="5" height="1.5" rx="0.3"/><rect x="12.9" y="23.2" width="6.4" height="1.5" rx="0.3"/><rect x="12.2" y="25" width="7.8" height="1.5" rx="0.3"/></g><path d="M3.4 6.2v20.3M20.6 6.2v20.3M0.8 26.5h22.4M14.2 20.4v-3.7a1.9 1.9 0 0 1 3.8 0v3.7"/></svg>
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
     </a>
     <nav class="main-nav" id="main-nav" aria-label="Sections">
       <a href="#mission">Mission</a>
@@ -625,12 +627,12 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
       <p class="where">Available in New York City, the Tri-State area and the Atlanta area. Coming soon across the U.S.</p>
     </div>
 
-    <figure class="phone" style="margin: 0" aria-label="Example: the text messages an owner gets while Zuo handles a broken water heater">
+    <figure class="phone" style="margin: 0" aria-label="Example: the text messages an owner gets while Prospect Horizon handles a broken water heater">
       <div class="phone-top">
         <span class="phone-avatar" aria-hidden="true">
-          <svg width="14" height="17" viewBox="0 0 24 28"><path d="M3 26V10a9 9 0 0 1 18 0v16" fill="none" stroke="currentColor" stroke-width="3"/><path d="M0 26.5h24" fill="none" stroke="currentColor" stroke-width="3"/></svg>
+          <svg width="15" height="18" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1.4 2.2h21.2v2.8H1.4z" fill="currentColor" stroke="none"/><g fill="currentColor" stroke="none"><rect x="3" y="4.8" width="1.6" height="1.5"/><rect x="11.2" y="4.8" width="1.6" height="1.5"/><rect x="19.4" y="4.8" width="1.6" height="1.5"/><rect x="6.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="14.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="6.4" y="15.2" width="3.2" height="5.8" rx="0.3"/><rect x="6.4" y="23.2" width="3.2" height="2" rx="0.3"/><rect x="13.6" y="21.4" width="5" height="1.5" rx="0.3"/><rect x="12.9" y="23.2" width="6.4" height="1.5" rx="0.3"/><rect x="12.2" y="25" width="7.8" height="1.5" rx="0.3"/></g><path d="M3.4 6.2v20.3M20.6 6.2v20.3M0.8 26.5h22.4M14.2 20.4v-3.7a1.9 1.9 0 0 1 3.8 0v3.7"/></svg>
         </span>
-        <div><b>Zuo</b><span>Texts about your rental · Example</span></div>
+        <div><b>Prospect Horizon</b><span>Texts about your rental · Example</span></div>
       </div>
       <div class="thread-viewport">
         <ol class="thread" id="thread">
@@ -656,7 +658,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
     <div class="mission-grid">
       <h2 class="mission-label" id="mission-title">Our mission</h2>
       <div>
-        <p class="mission-statement">Zuo handles every repair on your rental, at any hour, at a fair price, and shows you every step.</p>
+        <p class="mission-statement">Prospect Horizon handles every repair on your rental, at any hour, at a fair price, and shows you every step.</p>
         <p class="mission-sub">Hansen Zuo, our founder and owner, checks every recommendation our AI Property Manager makes before it reaches you.</p>
       </div>
     </div>
@@ -672,27 +674,27 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
   <div class="wrap">
     <div class="section-head">
       <h2 id="problems-title">What owners put up with, and what we do instead</h2>
-      <p>Our founder has used a property manager for his own rental since 2017. This is what he saw, and what Zuo does about it.</p>
+      <p>Our founder has used a property manager for his own rental since 2017. This is what he saw, and what Prospect Horizon does about it.</p>
     </div>
     <table class="fix-table">
       <thead>
-        <tr><th scope="col">The problem</th><th scope="col">At our founder's rental</th><th scope="col">What Zuo does</th></tr>
+        <tr><th scope="col">The problem</th><th scope="col">At our founder's rental</th><th scope="col">What Prospect Horizon does</th></tr>
       </thead>
       <tbody>
         <tr>
           <th scope="row">Quotes are passed along with little vetting by humans</th>
           <td class="seen" data-label="At our founder's rental">His manager overcharged him by 78% by not shopping around. Its "best price" to clean his gutters was $375. Our AI Property Manager found a cleaner for $100, and he vetted it.</td>
-          <td data-label="What Zuo does">Jobs above an amount you set get 3 competitive quotes. Each one is checked against the published benchmark price for that job in your area. Hansen checks our AI Property Manager's recommendation.</td>
+          <td data-label="What Prospect Horizon does">Jobs above an amount you set get 3 competitive quotes. Each one is checked against the published benchmark price for that job in your area. Hansen checks our AI Property Manager's recommendation.</td>
         </tr>
         <tr>
           <th scope="row">Repairs drag on</th>
           <td class="seen" data-label="At our founder's rental">A repair took a median of 15 days to finish after he approved it.</td>
-          <td data-label="What Zuo does">Our AI Property Manager answers tenants at any hour, books the vendor around their schedule, and sends updates until the job is done.</td>
+          <td data-label="What Prospect Horizon does">Our AI Property Manager answers tenants at any hour, books the vendor around their schedule, and sends updates until the job is done.</td>
         </tr>
         <tr>
           <th scope="row">Fees add up past what the agreement says</th>
           <td class="seen" data-label="At our founder's rental">The agreement said 8%. Once every fee was added up, he paid almost 11% of the rent.</td>
-          <td data-label="What Zuo does">One base fee of 6% of the monthly base rent, plus half of what we save you on a repair. There are no other fees.</td>
+          <td data-label="What Prospect Horizon does">One base fee of 6% of the monthly base rent, plus half of what we save you on a repair. There are no other fees.</td>
         </tr>
       </tbody>
     </table>
@@ -781,7 +783,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
         <p class="metric"><b>50/50</b><span>split of every dollar we save you</span></p>
       </article>
     </div>
-    <p class="terms-note">Zuo is new, so these are the terms we commit to, not results from past customers. The water heater is an example.</p>
+    <p class="terms-note">Prospect Horizon is new, so these are the terms we commit to, not results from past customers. The water heater is an example.</p>
   </div>
 </section>
 
@@ -909,12 +911,12 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
   <div class="wrap about-grid">
     <div class="about-intro">
       <h2 id="about-title">Run by a landlord who builds AI systems</h2>
-      <p class="lede">Zuo Property Management is run by me, Hansen Zuo. I own rental homes in Toronto and Atlanta and manage them from New York. I've spent my career building software that makes fast, careful decisions at scale.</p>
+      <p class="lede">Prospect Horizon is run by me, Hansen Zuo. I own rental homes in Toronto and Atlanta and manage them from New York. I've spent my career building software that makes fast, careful decisions at scale.</p>
       <div class="story">
         <h3>I'm a landlord too</h3>
         <p>I've used a property manager for my rental since 2017. They kept problems away from me, and I valued that.</p>
         <p>Repairs were the problem. Quotes were passed along with little checking. Three vendors got three-quarters of my repair spending. When a tenant moved out, the house sat empty for 40 days. Once every fee was added up, I paid almost 11% of the rent. The agreement said 8%.</p>
-        <p>I started Zuo to run repairs the way I want them run for my own home: every quote checked, every dollar shown, and no markup on any bill.</p>
+        <p>I started Prospect Horizon to run repairs the way I want them run for my own home: every quote checked, every dollar shown, and no markup on any bill.</p>
       </div>
     </div>
     <div>
@@ -932,7 +934,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
   <div class="wrap form-wrap">
     <div class="contact-copy">
       <h2 id="contact-title">Tell us about your property</h2>
-      <p>Share a few details, and we'll get in touch about what Zuo would do for your rental.</p>
+      <p>Share a few details, and we'll get in touch about what Prospect Horizon would do for your rental.</p>
       <div class="next">
         <h3>What happens next</h3>
         <ol class="next-steps">
@@ -1030,7 +1032,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
 <footer class="site-footer">
   <div class="wrap footer-inner">
     <div class="footer-brand">
-      <span class="brand-text"><span class="brand-name">Zuo</span><span class="brand-sub">Property Management</span></span>
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
       <p>Repair-first property management for single-family rentals and multi-family rentals with up to four units. Available in New York City, the Tri-State area and the Atlanta area. Coming soon across the U.S.</p>
     </div>
     <nav class="footer-nav" aria-label="Footer">
@@ -1041,7 +1043,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
       <a href="#about">About</a>
       <a href="#contact">Contact</a>
     </nav>
-    <p class="fine">© 2026 Zuo Property Management. We use analytics cookies to see how visitors use this page, so we can improve it.</p>
+    <p class="fine">© 2026 Prospect Horizon. We use analytics cookies to see how visitors use this page, so we can improve it.</p>
   </div>
 </footer>
 
@@ -1067,7 +1069,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
       <button class="btn btn-lamp" type="submit">Log in</button>
       <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
     </form>
-    <p>New to Zuo? <a href="#contact" id="login-cta">Tell us about your property</a>.</p>
+    <p>New to Prospect Horizon? <a href="#contact" id="login-cta">Tell us about your property</a>.</p>
   </div>
 </dialog>
 
@@ -1335,7 +1337,7 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
   // The form sends only where the site's server runs (Cloudflare). Elsewhere, such as the GitHub preview,
   // it checks the details and says nothing was sent.
   const host = location.hostname;
-  const formLive = /(^|\.)zuopropertymanagement\.com$/.test(host) || /\.workers\.dev$/.test(host) ||
+  const formLive = /(^|\.)prospecthorizon\.properties$/.test(host) || /\.workers\.dev$/.test(host) ||
     host === "localhost" || host === "127.0.0.1";
   const pageLoaded = Date.now();
   if (!formLive && $("c-preview")) $("c-preview").hidden = false;
