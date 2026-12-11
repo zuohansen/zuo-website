@@ -14,9 +14,8 @@
 
 import { EmailMessage } from "cloudflare:email";
 
-// Lead emails still go out from the old domain, where Email Routing is set up. Switch this once Email Routing is
-// turned on for prospecthorizon.properties.
-const FROM = "leads@zuopropertymanagement.com";
+// Lead emails go out from the site's own domain, which has Cloudflare Email Routing turned on.
+const FROM = "leads@prospecthorizon.properties";
 
 // The business was renamed Prospect Horizon on 2026-12-10. Each old address sends visitors to the same page on
 // the new one, and www goes to the main address.
@@ -166,7 +165,7 @@ async function notify(env, id, lead) {
     `Reply-To: <${lead.email}>`,
     `Subject: ${encodeHeader(subject)}`,
     `Date: ${new Date().toUTCString()}`,
-    `Message-ID: <lead-${id}-${Date.now()}@zuopropertymanagement.com>`,
+    `Message-ID: <lead-${id}-${Date.now()}@prospecthorizon.properties>`,
     "MIME-Version: 1.0",
     "Content-Type: text/plain; charset=utf-8",
     "Content-Transfer-Encoding: base64",
