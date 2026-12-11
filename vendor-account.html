@@ -55,6 +55,9 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
 .a-row { display: grid; grid-template-columns: minmax(0, 0.6fr) minmax(0, 1fr); gap: 14px; }
 @media (max-width: 560px) { .a-row { grid-template-columns: minmax(0, 1fr); } }
 .a-signout { justify-self: start; }
+.a-visit { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; margin: 0; padding: 12px 14px; background: var(--tint); border-radius: 10px; }
+.a-visit dt { font-weight: 650; }
+.a-visit dd { margin: 0; overflow-wrap: anywhere; }
 </style>
 </head><body>
 
@@ -169,10 +172,19 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     box.append(
       el("h2", { text: job.title }),
       el("p", { class: "a-meta", text: `${job.trade} · ${job.place}` }),
-      el("p", { text: job.open
-        ? "We'll check your times against the tenants' schedule and confirm one visit with you by text or phone."
-        : "This job is closed to new times. You can still upload your estimate." })
+      el("p", { text: job.visit
+        ? "Your visit is confirmed. After the visit, upload your written estimate below."
+        : job.open
+          ? "We'll check your times against the tenants' schedule and email you to confirm one visit. After the visit, you'll upload your estimate here."
+          : "This job is closed to new times." })
     );
+    if (job.visit) {
+      const facts = el("dl", { class: "a-visit" },
+        el("dt", { text: "Your visit" }), el("dd", { text: `${job.visit} (${job.zone})` }),
+        el("dt", { text: "Address" }), el("dd", { text: job.address }));
+      if (job.access) facts.append(el("dt", { text: "Access" }), el("dd", { text: job.access }));
+      box.append(facts);
+    }
     if (job.times.length) {
       const list = el("ul");
       for (const line of byDay(job.times)) list.append(el("li", { text: line }));
@@ -185,7 +197,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
       }
       box.append(el("h3", { class: "a-sub", text: "Your uploaded files" }), files);
     }
-    box.append(uploadForm(job));
+    if (job.visit) box.append(uploadForm(job));
     return box;
   }
 

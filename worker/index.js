@@ -7,8 +7,10 @@
 //     so a failed email never loses a lead.
 //   - The vendors page (/vendors) reads open jobs from /api/jobs and posts to /api/vendors. Each answer is saved
 //     first, then emailed, and, when the calendar settings exist, added to Google Calendar as tentative holds.
-//   - Each vendor who sends times is emailed a sign-in link to their vendor page (/vendors/account), where they
-//     upload their estimate after the visit. There are no passwords (see "Vendor accounts" below).
+//   - Each vendor who sends times gets an email with their times. Hansen's email has a private "Confirm a visit"
+//     link: he picks one of the vendor's times, and the vendor is emailed the visit, the address and a sign-in
+//     link to their vendor page (/vendors/account), where they upload their estimate after the visit. There are
+//     no passwords (see "Vendor accounts" below).
 //
 // Settings, set in Cloudflare and never written in this public file:
 //   LEAD_TO         the email address that receives new leads, vendor times and estimates (a secret)
@@ -69,7 +71,7 @@ export default {
     const response = await route(request, env, ctx);
     const path = new URL(request.url).pathname;
     // Staging, the vendors pages, the data addresses and the estimate files must never show up in search results.
-    if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|vendor-|api\/|estimates\/)/.test(path)) return response;
+    if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|vendor-|api\/|estimates\/|visits\/)/.test(path)) return response;
     const marked = new Response(response.body, response);
     marked.headers.set("X-Robots-Tag", "noindex, nofollow");
     return marked;
@@ -118,6 +120,14 @@ async function route(request, env, ctx) {
   if (vendorApi) {
     if (request.method !== vendorApi[0]) return reply({ ok: false, error: `Use ${vendorApi[0]}.` }, 405);
     return vendorApi[1]();
+  }
+  if (url.pathname === "/visits/confirm") {
+    if (request.method !== "GET" && request.method !== "HEAD") return reply({ ok: false, error: "Use GET." }, 405);
+    return visitConfirmPage(url, env);
+  }
+  if (url.pathname === "/api/visits/confirm") {
+    if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
+    return confirmVisit(request, env);
   }
   const file = url.pathname.match(/^\/estimates\/(\d+)\/([A-Za-z0-9_-]{20,100})$/);
   if (file && request.method === "GET") return downloadEstimate(env, Number(file[1]), file[2]);
@@ -344,16 +354,27 @@ async function vendorTimes(request, env, ctx) {
   const id = results[0].results[0].id;
 
   // Email and calendar in the background, so the vendor sees "Thanks" right away.
-  if (env.LEAD_EMAIL && env.LEAD_TO) ctx.waitUntil(notifyVendor(env, id, job, vendor, picked, invited));
+  const origin = new URL(request.url).origin;
+  if (env.LEAD_EMAIL && env.LEAD_TO) ctx.waitUntil(notifyVendor(env, id, job, vendor, picked, invited, origin));
   if (env.GCAL_SA_KEY && env.GCAL_ID) ctx.waitUntil(holdOnCalendar(env, id, job, vendor, picked));
-  ctx.waitUntil(welcomeVendor(env, new URL(request.url).origin, job, vendor, picked));
+  ctx.waitUntil(welcomeVendor(env, job, vendor, picked));
 
   return reply({ ok: true });
 }
 
-async function notifyVendor(env, id, job, vendor, picked, invited) {
+async function notifyVendor(env, id, job, vendor, picked, invited, origin) {
   const where = `${job.city}, ${job.state} ${job.zip}`;
   const address = `${job.street}, ${where}`;
+  // A private link for Hansen to confirm one of these times. Only its hash is stored.
+  let confirm = "(the confirm link couldn't be made; see the Worker's log)";
+  try {
+    const token = randomToken();
+    await env.DB.prepare("INSERT INTO visit_links (response_id, token_hash, expires_at) VALUES (?, ?, ?)")
+      .bind(id, await sha256hex(token), new Date(Date.now() + CONFIRM_LINK_DAYS * 86400000).toISOString()).run();
+    confirm = `${origin}/visits/confirm?t=${token}`;
+  } catch (err) {
+    console.error("Confirm link failed", id, err && err.message);
+  }
   const text = [
     `${vendor.business_name} sent times for "${job.title}" (${where}).`,
     "",
@@ -362,6 +383,10 @@ async function notifyVendor(env, id, job, vendor, picked, invited) {
     `Email: ${vendor.email}`,
     `Heard about the job from: ${SOURCES[vendor.source]}`,
     `Opened your invite link: ${invited ? "yes, so they have the address" : "no, so they don't have the address yet"}`,
+    "",
+    `Confirm a visit: pick one of their times, and ${vendor.contact_name} gets an email with the time, the address and`,
+    "a link to upload their estimate after the visit. This link is private; don't forward it.",
+    confirm,
     "",
     `Times they can arrive (${zoneName(job.timezone)}):`,
     ...picked.map((w) => [
@@ -467,7 +492,8 @@ async function googleToken(env) {
   return (await res.json()).access_token;
 }
 
-// The job's arrival windows from fromDay to toDay days after today, in the job's time zone, Monday to Saturday.
+// The job's arrival windows from fromDay to toDay days after today, in the job's time zone, every day of the week
+// (Sundays too, Hansen, 2026-12-11).
 // Times are worked out here, so the page never does time-zone math.
 function arrivalDays(job, tenant, fromDay, toDay, now) {
   const tz = job.timezone;
@@ -476,7 +502,6 @@ function arrivalDays(job, tenant, fromDay, toDay, now) {
   const days = [];
   for (let k = fromDay; k <= toDay; k++) {
     const date = new Date(Date.UTC(today.year, today.month - 1, today.day + k, 12));
-    if (date.getUTCDay() === 0) continue; // Sunday
     const y = date.getUTCFullYear();
     const m = date.getUTCMonth() + 1;
     const d = date.getUTCDate();
@@ -624,41 +649,39 @@ async function mailDomainOk(domain) {
 // can't use the link up. Links and sessions are random; only their SHA-256 hashes are stored, so a copy of the
 // database can't sign anyone in. A vendor sees only the jobs they sent times for, linked by their email address.
 
-const VENDOR_FROM = "Prospect Horizon <vendors@prospecthorizon.properties>";
-const VENDOR_REPLY_TO = "leads@prospecthorizon.properties";
+// Emails to vendors come from Hansen (his words, 2026-12-11), and replies go to the same address.
+const VENDOR_FROM = "Hansen at Prospect Horizon Properties <hansen@prospecthorizon.properties>";
 const SESSION_COOKIE = "ph_vendor";
 const SESSION_DAYS = 30;
-const WELCOME_LINK_DAYS = 7; // the link in the email sent with their times
+const AFTER_VISIT_DAYS = 7; // the link in the visit confirmation works until this many days after the visit
 const SIGN_IN_LINK_MINUTES = 30; // links asked for on /vendors/sign-in
-const LINKS_PER_HOUR = 3; // the most links one vendor can get in an hour
+const LINKS_PER_HOUR = 3; // the most sign-in links, or emails with their times, one vendor gets in an hour
+const CONFIRM_LINK_DAYS = 30; // Hansen's "Confirm a visit" link
 const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB per file
 const MAX_FILES = 5; // files per upload
 const UPLOADS_PER_HOUR = 20; // files per vendor and job in an hour
 
-// Saves or updates the vendor (one per email address), and emails them their times with a sign-in link.
-async function welcomeVendor(env, origin, job, vendor, picked) {
+// Saves or updates the vendor (one per email address), and emails them a copy of their times. The upload and the
+// sign-in link wait for the visit confirmation (Hansen, 2026-12-11).
+async function welcomeVendor(env, job, vendor, picked) {
   try {
-    const vendorId = await vendorFor(env, vendor);
-    const link = await newSignInLink(env, origin, vendorId, WELCOME_LINK_DAYS * 86400000);
-    // At most LINKS_PER_HOUR emails an hour per address, so the form can't be used to flood someone's inbox.
-    if (!link) return;
-    const first = vendor.contact_name.split(/\s+/)[0];
+    await vendorFor(env, vendor);
+    // At most LINKS_PER_HOUR of these an hour per address, so the form can't be used to flood someone's inbox.
+    const recent = await env.DB.prepare("SELECT count(*) AS n FROM vendor_responses WHERE lower(email) = ? AND created_at > ?")
+      .bind(vendor.email.toLowerCase(), hourAgo()).first();
+    if (recent.n > LINKS_PER_HOUR) return;
     const lines = [
-      `Hi ${first},`,
+      `Hi ${firstName(vendor.contact_name)},`,
       "",
       `Thanks for sending your times for "${job.title}" in ${job.city}, ${job.state}. We'll check them against the ` +
-        "tenants' schedule and confirm one visit with you by text or phone.",
+        "tenants' schedule and email you to confirm one visit.",
       "",
       `The times you can arrive (${zoneName(job.timezone)}):`,
       ...picked.map((w) => `- ${w.day}, ${w.label}`),
       "",
-      "After the visit, upload your written estimate on your vendor page:",
-      link,
+      "To change your times, send them again on the vendors page. We'll use the latest ones.",
       "",
-      `This link works once, for ${WELCOME_LINK_DAYS} days. After that, get a new one at ${origin}/vendors/sign-in ` +
-        "with this email address.",
-      "",
-      "Prospect Horizon",
+      ...SIGNATURE,
     ];
     await sendVendorEmail(env, {
       to: vendor.email,
@@ -668,6 +691,111 @@ async function welcomeVendor(env, origin, job, vendor, picked) {
   } catch (err) {
     console.error("Vendor welcome failed", err && err.message);
   }
+}
+
+const SIGNATURE = ["Hansen", "Prospect Horizon Properties", "Call or text (470) 470-4669"];
+const firstName = (name) => String(name).trim().split(/\s+/)[0];
+const hourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
+
+// GET /visits/confirm?t=... Hansen's private page: one of the vendor's times to pick, and a button. Nothing changes
+// until the button is pressed, so email apps that open links to check them can't confirm a visit.
+async function visitConfirmPage(url, env) {
+  const t = url.searchParams.get("t") || "";
+  const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
+  if (!found) return miniPage("Link not valid", "This link isn't valid", "<p>It may have expired. Use the link in a newer vendor email.</p>", 404);
+  const { answer, slots, visit, best } = found;
+  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  const options = slots.map((sl, i) => {
+    const label = `${windowLabel(sl.start_utc, answer.timezone)}${best(sl) ? " (the tenants' preferred time)" : ""}`;
+    const checked = visit ? visit.start_utc === sl.start_utc : i === 0;
+    return `<label class="mini-choice"><input type="radio" name="start" value="${esc(sl.start_utc)}"${checked ? " checked" : ""}> ${esc(label)}</label>`;
+  }).join("");
+  const now = visit ? `<p>Confirmed now: <strong>${esc(windowLabel(visit.start_utc, answer.timezone))}</strong>. Pick another time to change it; ${esc(answer.contact_name)} gets a new email.</p>` : "";
+  return miniPage("Confirm a visit", `Confirm a visit with ${esc(answer.business_name)}`,
+    `<p>${esc(answer.title)}, ${esc(answer.city)}, ${esc(answer.state)}. Times are ${esc(zoneName(answer.timezone))}.</p>${now}
+     <form method="post" action="/api/visits/confirm"><input type="hidden" name="t" value="${t}">
+     <fieldset class="mini-choices"><legend>Pick the visit time</legend>${options}</fieldset>
+     <button class="btn btn-lamp" type="submit">Confirm and email ${esc(answer.contact_name)}</button></form>`);
+}
+
+// The answer behind a confirm link, its times, any confirmed visit, and a test for the tenants' preferred times.
+async function confirmTarget(env, t) {
+  const answer = await env.DB.prepare(
+    `SELECT r.id, r.business_name, r.contact_name, r.phone, r.email, j.id AS job_id, j.title, j.street, j.city, j.state,
+       j.zip, j.access_notes, j.timezone FROM visit_links l JOIN vendor_responses r ON r.id = l.response_id
+     JOIN jobs j ON j.id = r.job_id WHERE l.token_hash = ? AND l.expires_at > ?`
+  ).bind(await sha256hex(t), new Date().toISOString()).first();
+  if (!answer) return null;
+  const [{ results: slots }, { results: tenant }, { results: visits }] = await env.DB.batch([
+    env.DB.prepare("SELECT start_utc, end_utc FROM vendor_slots WHERE response_id = ? ORDER BY start_utc").bind(answer.id),
+    env.DB.prepare("SELECT start_utc, end_utc FROM job_windows WHERE job_id = ?").bind(answer.job_id),
+    env.DB.prepare("SELECT start_utc, end_utc FROM visits WHERE response_id = ?").bind(answer.id),
+  ]);
+  const best = (sl) => tenant.some((w) => Date.parse(w.start_utc) <= Date.parse(sl.start_utc) && Date.parse(sl.end_utc) <= Date.parse(w.end_utc));
+  return { answer, slots, visit: visits[0] || null, best };
+}
+
+// POST /api/visits/confirm: saves the visit, then emails the vendor the time, the address, the access notes and a
+// sign-in link that works until AFTER_VISIT_DAYS days after the visit.
+async function confirmVisit(request, env) {
+  if (!sameOrigin(request)) return miniPage("Wrong site", "Wrong site", "<p>Open the link from your email.</p>", 403);
+  let form;
+  try {
+    form = await request.formData();
+  } catch {
+    form = new FormData();
+  }
+  const t = String(form.get("t") || "");
+  const start = String(form.get("start") || "");
+  const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
+  if (!found) return miniPage("Link not valid", "This link isn't valid", "<p>It may have expired. Use the link in a newer vendor email.</p>", 404);
+  const { answer, slots } = found;
+  const slot = slots.find((sl) => sl.start_utc === start);
+  if (!slot) return miniPage("Pick a time", "Pick one of the vendor's times", `<p><a href="/visits/confirm?t=${t}">Go back</a> and pick a time.</p>`, 400);
+
+  await env.DB.prepare(
+    `INSERT INTO visits (response_id, job_id, start_utc, end_utc) VALUES (?, ?, ?, ?)
+     ON CONFLICT(response_id) DO UPDATE SET start_utc = excluded.start_utc, end_utc = excluded.end_utc,
+       confirmed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
+  ).bind(answer.id, answer.job_id, slot.start_utc, slot.end_utc).run();
+
+  const origin = new URL(request.url).origin;
+  const vendorId = await vendorFor(env, answer);
+  const lifetime = Math.max(Date.parse(slot.end_utc) - Date.now(), 0) + AFTER_VISIT_DAYS * 86400000;
+  const link = await newSignInLink(env, origin, vendorId, lifetime, false);
+  const when = windowLabel(slot.start_utc, answer.timezone);
+  const lines = [
+    `Hi ${firstName(answer.contact_name)},`,
+    "",
+    `Your visit for "${answer.title}" is confirmed.`,
+    "",
+    `When: ${when} (${zoneName(answer.timezone)}). Please arrive within that window.`,
+    `Where: ${answer.street}, ${answer.city}, ${answer.state} ${answer.zip}`,
+  ];
+  if (answer.access_notes) lines.push(`Access: ${answer.access_notes}`);
+  lines.push(
+    "",
+    "After the visit, upload your written, itemized estimate on your vendor page:",
+    link,
+    "",
+    `This link works once, until ${AFTER_VISIT_DAYS} days after the visit. After that, get a new one at ` +
+      `${origin}/vendors/sign-in with this email address.`,
+    "",
+    "If you can't make it, reply to this email, or call or text me at the number below.",
+    "",
+    ...SIGNATURE
+  );
+  const sent = await sendVendorEmail(env, {
+    to: answer.email,
+    subject: `${tag(env)}Visit confirmed: ${answer.title}, ${when}`,
+    text: lines.join("\n"),
+  });
+  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return sent
+    ? miniPage("Visit confirmed", "Visit confirmed",
+      `<p>${esc(answer.business_name)}: ${esc(when)} (${esc(zoneName(answer.timezone))}).</p><p>We emailed ${esc(answer.contact_name)} the time, the address and their link to upload the estimate after the visit.</p>`)
+    : miniPage("Email not sent", "Saved, but the email didn't go out",
+      `<p>The visit is saved: ${esc(when)}. Call or text ${esc(answer.contact_name)} at ${esc(answer.phone)}, or try again from the same link.</p>`, 502);
 }
 
 async function vendorFor(env, details) {
@@ -680,12 +808,14 @@ async function vendorFor(env, details) {
   return row.id;
 }
 
-// A new one-time sign-in link, or "" when the vendor already had LINKS_PER_HOUR links in the last hour.
-async function newSignInLink(env, origin, vendorId, lifetimeMs) {
-  const hourAgo = new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
-  const recent = await env.DB.prepare("SELECT count(*) AS n FROM vendor_links WHERE vendor_id = ? AND created_at > ?")
-    .bind(vendorId, hourAgo).first();
-  if (recent.n >= LINKS_PER_HOUR) return "";
+// A new one-time sign-in link, or "" when the vendor already had LINKS_PER_HOUR links in the last hour. Links in a
+// visit confirmation (capped = false) come from Hansen's own action, so they skip the hourly cap.
+async function newSignInLink(env, origin, vendorId, lifetimeMs, capped = true) {
+  if (capped) {
+    const recent = await env.DB.prepare("SELECT count(*) AS n FROM vendor_links WHERE vendor_id = ? AND created_at > ?")
+      .bind(vendorId, hourAgo()).first();
+    if (recent.n >= LINKS_PER_HOUR) return "";
+  }
   const token = randomToken();
   await env.DB.prepare("INSERT INTO vendor_links (vendor_id, token_hash, expires_at) VALUES (?, ?, ?)")
     .bind(vendorId, await sha256hex(token), new Date(Date.now() + lifetimeMs).toISOString()).run();
@@ -711,14 +841,14 @@ async function vendorSignIn(request, env, ctx) {
           to: email,
           subject: `${tag(env)}Your Prospect Horizon sign-in link`,
           text: [
-            `Hi ${found.contact_name.split(/\s+/)[0]},`,
+            `Hi ${firstName(found.contact_name)},`,
             "",
             "Here is your link to your Prospect Horizon vendor page:",
             link,
             "",
             `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
             "",
-            "Prospect Horizon",
+            ...SIGNATURE,
           ].join("\n"),
         });
       } catch (err) {
@@ -787,25 +917,32 @@ async function currentVendor(request, env) {
   ).bind(await sha256hex(match[1]), new Date().toISOString()).first();
 }
 
-// GET /api/vendor/me: the vendor, each job they sent times for (their latest times), and their uploaded files.
-// The street address isn't sent here; vendors get it with the invite link or the confirmed visit.
+// GET /api/vendor/me: the vendor, each job they sent times for (their latest times), the confirmed visit, and their
+// uploaded files. The street address is sent only for a job whose visit is confirmed.
 async function vendorMe(request, env) {
   const vendor = await currentVendor(request, env);
   if (!vendor) return reply({ ok: false, error: "Sign in first." }, 401);
-  const [{ results: answers }, { results: files }] = await env.DB.batch([
+  const [{ results: answers }, { results: files }, { results: visits }] = await env.DB.batch([
     env.DB.prepare(
-      `SELECT r.id, r.created_at, j.id AS job_id, j.slug, j.title, j.trade, j.city, j.state, j.zip, j.timezone,
-         j.status, group_concat(s.start_utc, ',') AS starts
+      `SELECT r.id, r.created_at, j.id AS job_id, j.slug, j.title, j.trade, j.street, j.city, j.state, j.zip,
+         j.access_notes, j.timezone, j.status, group_concat(s.start_utc, ',') AS starts
        FROM vendor_responses r JOIN jobs j ON j.id = r.job_id LEFT JOIN vendor_slots s ON s.response_id = r.id
        WHERE lower(r.email) = ? GROUP BY r.id ORDER BY r.id DESC`
     ).bind(vendor.email),
     env.DB.prepare("SELECT id, job_id, file_name, size, created_at FROM estimates WHERE vendor_id = ? ORDER BY id")
       .bind(vendor.id),
+    env.DB.prepare(
+      `SELECT v.job_id, v.start_utc FROM visits v JOIN vendor_responses r ON r.id = v.response_id
+       WHERE lower(r.email) = ? ORDER BY v.confirmed_at DESC`
+    ).bind(vendor.email),
   ]);
+  const visitFor = new Map();
+  for (const v of visits) if (!visitFor.has(v.job_id)) visitFor.set(v.job_id, v.start_utc);
   const jobs = new Map();
   for (const a of answers) {
     if (jobs.has(a.job_id)) continue; // the latest answer for each job counts
     const starts = (a.starts || "").split(",").filter(Boolean).sort();
+    const visit = visitFor.get(a.job_id);
     jobs.set(a.job_id, {
       slug: a.slug,
       title: a.title,
@@ -815,6 +952,10 @@ async function vendorMe(request, env) {
       open: a.status === "open",
       sent_at: a.created_at,
       times: starts.map((s) => windowLabel(s, a.timezone)),
+      // Once the visit is confirmed, the vendor sees it with the street address and the access notes.
+      visit: visit ? windowLabel(visit, a.timezone) : "",
+      address: visit ? `${a.street}, ${a.city}, ${a.state} ${a.zip}` : "",
+      access: visit ? a.access_notes || "" : "",
       files: [],
     });
   }
@@ -841,18 +982,19 @@ async function uploadEstimate(request, url, env) {
   if (!sameOrigin(request)) return reply({ ok: false, error: "Wrong site." }, 403);
   const vendor = await currentVendor(request, env);
   if (!vendor) return reply({ ok: false, error: "Sign in first." }, 401);
+  // Uploads open once the vendor's visit for the job is confirmed.
   const job = await env.DB.prepare(
     `SELECT j.id, j.slug FROM jobs j WHERE j.slug = ?
-     AND EXISTS (SELECT 1 FROM vendor_responses r WHERE r.job_id = j.id AND lower(r.email) = ?)`
+     AND EXISTS (SELECT 1 FROM visits v JOIN vendor_responses r ON r.id = v.response_id
+                 WHERE v.job_id = j.id AND lower(r.email) = ?)`
   ).bind(url.searchParams.get("job") || "", vendor.email).first();
-  if (!job) return reply({ ok: false, error: "That job isn't on your vendor page." }, 403);
+  if (!job) return reply({ ok: false, error: "Uploads open once your visit for this job is confirmed." }, 403);
   const size = Number(request.headers.get("Content-Length"));
   if (!(size > 0) || !request.body) return reply({ ok: false, error: "Send the file." }, 411);
   if (size > MAX_FILE_BYTES) return reply({ ok: false, error: "Each file can be up to 20 MB.", fields: ["size"] }, 413);
-  const hourAgo = new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
   const recent = await env.DB.prepare(
     "SELECT count(*) AS n FROM estimates WHERE vendor_id = ? AND job_id = ? AND created_at > ?"
-  ).bind(vendor.id, job.id, hourAgo).first();
+  ).bind(vendor.id, job.id, hourAgo()).first();
   if (recent.n >= UPLOADS_PER_HOUR) return reply({ ok: false, error: "Too many files this hour. Try again later." }, 429);
 
   const name = safeFileName(url.searchParams.get("name") || "");
@@ -1002,14 +1144,15 @@ async function vendorSignOut(request, env) {
 async function sendVendorEmail(env, { to, subject, text }) {
   if (!env.RESEND_API_KEY) {
     console.log("VENDOR EMAIL (not sent: no RESEND_API_KEY)\n" + JSON.stringify({ to, subject, text }));
-    return;
+    return true;
   }
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: VENDOR_FROM, to: [to], reply_to: VENDOR_REPLY_TO, subject, text, html: textToHtml(text) }),
+    body: JSON.stringify({ from: VENDOR_FROM, to: [to], subject, text, html: textToHtml(text) }),
   });
   if (!res.ok) console.error("Resend refused the email", res.status, (await res.text()).slice(0, 300));
+  return res.ok;
 }
 
 // The plain-text email as simple HTML: escaped, with line breaks kept and web addresses made clickable.
@@ -1027,7 +1170,9 @@ function miniPage(title, heading, inner, status = 200) {
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
 <link rel="stylesheet" href="/site.css">
 <style>.mini{min-height:100vh;display:grid;place-items:center;padding:24px}.mini .lead-form{width:min(460px,100%)}
-.mini h1{font-size:1.6rem}.mini-brand{margin:0;font-family:var(--serif);font-weight:650;color:var(--lamp)}.mini a{color:inherit}.mini .btn{justify-self:start}</style></head>
+.mini h1{font-size:1.6rem}.mini-choices{display:grid;gap:8px;margin:0 0 16px;padding:0;border:0}
+.mini-choices legend{font-weight:650;margin-bottom:6px}.mini-choice{display:flex;gap:10px;align-items:center;padding:10px 12px;
+border:1px solid var(--line);border-radius:8px;cursor:pointer}.mini-brand{margin:0;font-family:var(--serif);font-weight:650;color:var(--lamp)}.mini a{color:inherit}.mini .btn{justify-self:start}</style></head>
 <body><main class="contact mini"><div class="lead-form"><p class="mini-brand">Prospect Horizon</p><h1>${heading}</h1>${inner}</div></main></body></html>`;
   return new Response(html, {
     status,

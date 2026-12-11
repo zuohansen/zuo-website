@@ -115,3 +115,23 @@ CREATE TABLE IF NOT EXISTS estimates (
   download_hash TEXT    NOT NULL DEFAULT '',
   created_at    TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- Visit confirmations (2026-12-11). Hansen's email for each vendor answer carries a private "Confirm a visit" link
+-- (only its hash is kept here). Confirming saves one visit per answer and emails the vendor the time, the address
+-- and their sign-in link. Uploads open once a vendor's visit for the job is confirmed.
+CREATE TABLE IF NOT EXISTS visit_links (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  response_id INTEGER NOT NULL REFERENCES vendor_responses(id),
+  token_hash  TEXT    NOT NULL UNIQUE,
+  created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  expires_at  TEXT    NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS visits (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  response_id  INTEGER NOT NULL UNIQUE REFERENCES vendor_responses(id),
+  job_id       INTEGER NOT NULL REFERENCES jobs(id),
+  start_utc    TEXT    NOT NULL,
+  end_utc      TEXT    NOT NULL,
+  confirmed_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
