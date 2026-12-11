@@ -5,7 +5,14 @@ multi-family rentals with up to four units.
 
 Live site: https://prospecthorizon.properties
 
-The whole site is one file, `index.html`, with four pages: Home, About us, Pricing and Contact. The page needs no build
-step. Cloudflare serves it, and `worker/index.js` receives the contact form and saves each lead (see `wrangler.jsonc` and `schema.sql`).
+The site has two pages, and neither needs a build step:
+
+- `index.html` is the home page: one scrolling page with the owners' contact form.
+- `vendors.html`, served at `/vendors`, lets vendors pick an open job and send the 2-hour windows when they could
+  come on site for an estimate.
+
+Both pages share `site.css`. Cloudflare serves the files, and `worker/index.js` receives both forms. It saves each
+answer in the database first, then emails it (see `wrangler.jsonc` and `schema.sql`). Jobs live only in the database.
+A job's street address is shown only to vendors who open that job's invite link.
 
 Every push to `main` deploys the site to Cloudflare. This repository is published from another repository, so changes made here directly will be overwritten.

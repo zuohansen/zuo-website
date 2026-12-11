@@ -1,0 +1,577 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Send your times for an on-site estimate · Prospect Horizon</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Vendors: send the times you could come on site for an estimate on a Prospect Horizon job.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script>/* The old GitHub Pages copy sends visitors to the real site. */ if (/\.github\.io$/.test(location.hostname)) location.replace("https://prospecthorizon.properties/vendors" + location.search);</script>
+<script>
+/* The invite key in a job link is read once, then taken out of the address bar before analytics loads, so it
+   never reaches PostHog or the browser history. This tab keeps it, so a refresh still shows the address. */
+(() => {
+  const q = new URLSearchParams(location.search);
+  const job = q.get("job") || "";
+  const k = q.get("k") || "";
+  let saved = "";
+  try {
+    if (job && k) sessionStorage.setItem("invite:" + job, k);
+    saved = job ? sessionStorage.getItem("invite:" + job) || "" : "";
+  } catch (e) { /* private browsing can block storage; the key in the link still works */ }
+  window.__invite = { job, k: k || saved };
+  if (k) {
+    q.delete("k");
+    history.replaceState(null, "", location.pathname + (q.toString() ? "?" + q : "") + location.hash);
+  }
+})();
+</script>
+<script>
+/* Analytics (PostHog), on the real site only. Recordings leave out the vendor form entirely, and nothing
+   anyone types is recorded. */
+if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
+  !function(t,e){var o,n,p,r;e.__SV||(window.posthog=e,e._i=[],e.init=function(i,s,a){function g(t,e){var o=e.split(".");2==o.length&&(t=t[o[0]],e=o[1]),t[e]=function(){t.push([e].concat(Array.prototype.slice.call(arguments,0)))}}(p=t.createElement("script")).type="text/javascript",p.crossOrigin="anonymous",p.async=!0,p.src=s.api_host.replace(".i.posthog.com","-assets.i.posthog.com")+"/static/array.js",(r=t.getElementsByTagName("script")[0]).parentNode.insertBefore(p,r);var u=e;for(void 0!==a?u=e[a]=[]:a="posthog",u.people=u.people||[],u.toString=function(t){var e="posthog";return"posthog"!==a&&(e+="."+a),t||(e+=" (stub)"),e},u.people.toString=function(){return u.toString(1)+".people (stub)"},o="capture identify alias people.set people.set_once set_config register register_once unregister opt_out_capturing has_opted_out_capturing opt_in_capturing reset isFeatureEnabled onFeatureFlags getFeatureFlag getFeatureFlagPayload reloadFeatureFlags group startSessionRecording stopSessionRecording".split(" "),n=0;n<o.length;n++)g(u,o[n]);e._i.push([i,s,a])},e.__SV=1)}(document,window.posthog||[]);
+  posthog.init("phc_khMsPJ73JuxdM8eiqrKekXU2C3fpypFBqDSEwEpiifs2", {
+    api_host: location.origin + "/relay",
+    ui_host: "https://us.posthog.com",
+    person_profiles: "identified_only",
+    capture_pageview: true,
+    capture_pageleave: true,
+    session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form, .vendor-form" },
+  });
+  // Tags every event, so staging visits can be filtered out of the real numbers.
+  posthog.register({ environment: /^stag\./.test(location.hostname) ? "staging" : "production" });
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
+<link rel="stylesheet" href="site.css">
+<style>
+/* The vendors page: the night contact layout from the home page, with a three-step form. */
+.vendors { min-height: calc(100vh - var(--header-h)); }
+.vendors h1 { font-size: var(--t3); line-height: 1.1; }
+.next h2 { font-family: var(--sans); font-size: 1.05rem; font-weight: 650; letter-spacing: 0; }
+.v-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 0.92rem; color: var(--muted); }
+.v-steps li { display: inline-flex; align-items: center; gap: 8px; }
+.v-steps li span { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--line); font-weight: 650; font-size: 0.8rem; }
+.v-steps li[aria-current="step"] { color: var(--ink); font-weight: 650; }
+.v-steps li[aria-current="step"] span { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); }
+.v-steps li.v-past span { background: var(--tint); }
+.v-step { display: grid; gap: 16px; min-width: 0; }
+.v-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.v-job-card { display: grid; gap: 4px; padding: 12px 14px; background: var(--tint); border-radius: 10px; }
+.v-job-title { font-weight: 650; }
+.v-job-where, .v-job-notes { color: var(--muted); font-size: 0.95rem; }
+.v-hint { color: var(--muted); font-size: 0.95rem; }
+.v-days { display: grid; gap: 16px; }
+.v-day { display: grid; gap: 8px; }
+.v-day-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.v-day-label { font-weight: 650; }
+.v-day-all { font: 500 0.88rem/1.2 var(--sans); color: var(--muted); background: none; border: 0; padding: 6px 2px; text-decoration: underline; cursor: pointer; }
+.v-day-all:hover { color: var(--ink); }
+.v-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+.v-slot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px 4px; text-align: center; font-size: 0.9rem; font-weight: 500; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.v-slot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.v-slot.v-on { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); font-weight: 650; }
+.v-slot:focus-within { outline: 2px solid var(--lamp); outline-offset: 2px; }
+.v-slot.v-best { border-color: var(--save); }
+.v-best-tag { position: absolute; top: -9px; right: 6px; padding: 0 6px; font-size: 0.7rem; font-weight: 650; line-height: 1.5; color: var(--save); background: var(--save-wash); border: 1px solid var(--save); border-radius: 6px; }
+.v-best-key .v-best-tag { position: static; display: inline-block; margin-right: 4px; }
+.v-review { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 16px; margin: 0; }
+.v-review dt { font-weight: 650; }
+.v-review dd { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
+.v-done h2 { font-size: var(--t2); }
+.v-done:focus { outline: none; }
+@media (max-width: 560px) {
+  .v-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .v-slot { font-size: 0.86rem; }
+  .v-review { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .v-review dd { margin-bottom: 10px; }
+}
+</style>
+</head><body>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="Prospect Horizon home">
+      <svg class="brand-mark" width="22" height="26" viewBox="0 0 24 28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M1.4 2.2h21.2v2.8H1.4z" fill="currentColor" stroke="none"/><g fill="currentColor" stroke="none"><rect x="3" y="4.8" width="1.6" height="1.5"/><rect x="11.2" y="4.8" width="1.6" height="1.5"/><rect x="19.4" y="4.8" width="1.6" height="1.5"/><rect x="6.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="14.4" y="8.4" width="3.2" height="5" rx="0.3"/><rect x="6.4" y="15.2" width="3.2" height="5.8" rx="0.3"/><rect x="6.4" y="23.2" width="3.2" height="2" rx="0.3"/><rect x="13.6" y="21.4" width="5" height="1.5" rx="0.3"/><rect x="12.9" y="23.2" width="6.4" height="1.5" rx="0.3"/><rect x="12.2" y="25" width="7.8" height="1.5" rx="0.3"/></g><path d="M3.4 6.2v20.3M20.6 6.2v20.3M0.8 26.5h22.4M14.2 20.4v-3.7a1.9 1.9 0 0 1 3.8 0v3.7"/></svg>
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
+    </a>
+  </div>
+</header>
+
+<main>
+<section class="contact vendors" aria-labelledby="v-title">
+  <div class="wrap form-wrap">
+    <div class="contact-copy">
+      <h1 id="v-title">Send your times for an on-site estimate</h1>
+      <p>Tell us about your business, pick the job, and tap every 2-hour window you could arrive. We match your times with the tenants' schedule and confirm one visit with you.</p>
+      <div class="next">
+        <h2>What happens next</h2>
+        <ol class="next-steps">
+          <li>We check your times against the tenants' schedule.</li>
+          <li>We confirm one visit with you, with the street address if you don't have it yet.</li>
+          <li>You inspect the job and send a written, itemized estimate.</li>
+        </ol>
+      </div>
+    </div>
+    <form class="lead-form vendor-form" id="v-form" novalidate aria-labelledby="v-title">
+      <p class="preview-note" id="v-preview" hidden>Preview: this page checks your details, but it isn't connected here, so nothing is sent.</p>
+      <ol class="v-steps" id="v-steps" aria-label="Steps">
+        <li data-step="1" aria-current="step"><span>1</span>Your business</li>
+        <li data-step="2"><span>2</span>Your times</li>
+        <li data-step="3"><span>3</span>Review</li>
+      </ol>
+
+      <div class="v-step" id="v-step-1">
+        <div class="field">
+          <label for="v-job">Which job are you responding to?</label>
+          <select id="v-job" name="job" required data-msg="Choose the job you're responding to." aria-describedby="v-job-err">
+            <option value="">Loading jobs…</option>
+          </select>
+          <p class="err" id="v-job-err" hidden></p>
+        </div>
+        <div class="v-job-card" id="v-job-card" hidden>
+          <p class="v-job-title" id="v-job-title"></p>
+          <p class="v-job-where" id="v-job-where"></p>
+          <p class="v-job-notes" id="v-job-notes" hidden></p>
+        </div>
+        <div class="row two">
+          <div class="field">
+            <label for="v-business">Business name</label>
+            <input id="v-business" name="business_name" autocomplete="organization" required maxlength="120" data-msg="Enter your business name." aria-describedby="v-business-err">
+            <p class="err" id="v-business-err" hidden></p>
+          </div>
+          <div class="field">
+            <label for="v-contact">Contact person</label>
+            <input id="v-contact" name="contact_name" autocomplete="name" required maxlength="80" data-msg="Enter the name of the person we should contact." aria-describedby="v-contact-err">
+            <p class="err" id="v-contact-err" hidden></p>
+          </div>
+        </div>
+        <div class="row two">
+          <div class="field">
+            <label for="v-phone">Phone</label>
+            <input id="v-phone" name="phone" type="tel" autocomplete="tel" required maxlength="40" data-msg="Enter your phone number." data-check="phone" aria-describedby="v-phone-err">
+            <p class="err" id="v-phone-err" hidden></p>
+          </div>
+          <div class="field">
+            <label for="v-email">Email</label>
+            <input id="v-email" name="email" type="email" autocomplete="email" required maxlength="200" data-msg="Enter your email address." data-check="email" aria-describedby="v-email-err">
+            <p class="err" id="v-email-err" hidden></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="v-source">How did you hear about this job? <span class="opt">(optional)</span></label>
+          <select id="v-source" name="source">
+            <option value="">Choose</option>
+            <option value="thumbtack">Thumbtack</option>
+            <option value="web">Another website or app</option>
+            <option value="other">Another way</option>
+          </select>
+        </div>
+        <div class="v-actions">
+          <button type="button" class="btn btn-lamp" data-go="2">Next: your times</button>
+        </div>
+      </div>
+
+      <div class="v-step" id="v-step-2" hidden>
+        <fieldset class="times" aria-describedby="v-times-hint v-times-err">
+          <legend>When could you arrive?</legend>
+          <p class="v-hint" id="v-times-hint">Tap every 2-hour window that works, in <span id="v-zone">the job's local time</span>. <span class="v-best-key" id="v-best-key" hidden><span class="v-best-tag">Best</span>means the tenants are home.</span></p>
+          <div class="v-days" id="v-days"></div>
+          <p class="err" id="v-times-err" hidden></p>
+        </fieldset>
+        <div class="field">
+          <label for="v-notes">Anything we should know? <span class="opt">(optional)</span></label>
+          <textarea id="v-notes" name="notes" rows="3" maxlength="1000" placeholder="For example: we need attic access, and the visit takes about 45 minutes."></textarea>
+        </div>
+        <div class="v-actions">
+          <button type="button" class="btn btn-quiet" data-go="1">Back</button>
+          <button type="button" class="btn btn-lamp" data-go="3">Next: review</button>
+        </div>
+      </div>
+
+      <div class="v-step" id="v-step-3" hidden>
+        <dl class="v-review" id="v-review"></dl>
+        <p class="privacy-note">We use these details only to schedule this visit, and we delete them whenever you ask.</p>
+        <div class="v-actions">
+          <button type="button" class="btn btn-quiet" data-go="2">Back</button>
+          <button type="submit" class="btn btn-lamp">Send my times</button>
+        </div>
+      </div>
+
+      <div class="v-step v-done" id="v-done" tabindex="-1" hidden>
+        <h2 id="v-done-title">Thanks. We have your times.</h2>
+        <p id="v-done-text"></p>
+        <p>Need to change something? Send your times again, and we'll use the latest ones.</p>
+        <div class="v-actions">
+          <button type="button" class="btn btn-quiet" data-go="2">Send different times</button>
+        </div>
+      </div>
+
+      <div class="trap" aria-hidden="true">
+        <label for="v-website">Leave this empty</label>
+        <input id="v-website" name="company_website" tabindex="-1" autocomplete="off">
+      </div>
+      <p class="form-status" id="v-status" role="status" aria-live="polite"></p>
+    </form>
+  </div>
+</section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-text"><span class="brand-name">Prospect Horizon</span></span>
+      <p>Repair-first property management for single-family rentals and multi-family rentals with up to four units. Available in New York City, the Tri-State area and the Atlanta area. Coming soon across the U.S.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Footer">
+      <a href="/">Home</a>
+      <a href="/#how">How it works</a>
+      <a href="/#contact">Contact</a>
+    </nav>
+    <p class="fine">© 2026 Prospect Horizon. We use analytics cookies to see how visitors use this page, so we can improve it.</p>
+  </div>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  // Named analytics events, with no names or contact details. Does nothing where PostHog isn't loaded.
+  const track = (name, props) => { if (window.posthog && window.posthog.capture) window.posthog.capture(name, props || {}); };
+  const tracked = new Set();
+  const trackOnce = (name, props) => { if (!tracked.has(name)) { tracked.add(name); track(name, props); } };
+
+  // The same field checks as the home page's contact form.
+  const checks = {
+    email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || "Enter an email address like name@example.com.",
+    phone: (v) => v.replace(/\D/g, "").length >= 10 || "Enter a phone number with at least 10 digits.",
+  };
+
+  function validate(el) {
+    const v = el.value.trim();
+    let msg = "";
+    if (el.required && !v) {
+      msg = el.dataset.msg || "Fill in this field.";
+    } else if (v && el.dataset.check && checks[el.dataset.check]) {
+      const result = checks[el.dataset.check](v);
+      if (result !== true) msg = result;
+    }
+    showError(el, msg);
+    return !msg;
+  }
+
+  function showError(el, msg) {
+    const err = $(el.id + "-err");
+    if (err) {
+      err.textContent = msg;
+      err.hidden = !msg;
+    }
+    if (msg) el.setAttribute("aria-invalid", "true");
+    else el.removeAttribute("aria-invalid");
+  }
+
+  // The form sends only where the site's server runs (Cloudflare). Elsewhere it checks the details and says
+  // nothing was sent.
+  const host = location.hostname;
+  const formLive = /(^|\.)prospecthorizon\.properties$/.test(host) || /\.workers\.dev$/.test(host) ||
+    host === "localhost" || host === "127.0.0.1";
+  const pageLoaded = Date.now();
+  if (!formLive) $("v-preview").hidden = false;
+
+  const form = $("v-form");
+  const status = $("v-status");
+  const invite = window.__invite || { job: "", k: "" };
+  const MAX_WINDOWS = 60;
+  const steps = { 1: $("v-step-1"), 2: $("v-step-2"), 3: $("v-step-3") };
+  const fieldIds = { job: "v-job", business_name: "v-business", contact_name: "v-contact", phone: "v-phone", email: "v-email", source: "v-source" };
+  let jobs = [];
+  let current = null;
+
+  const place = (job) => `${job.city}, ${job.state} ${job.zip}`;
+  const jobLabel = (job) => `${job.invited ? job.street + ", " : ""}${place(job)}: ${job.trade}`;
+  const chosen = () => Array.from(form.querySelectorAll('input[name="windows"]:checked')).map((box) => box.value);
+
+  function setStatus(msg, state) {
+    status.textContent = msg;
+    if (state) status.dataset.state = state;
+    else delete status.dataset.state;
+  }
+
+  async function loadJobs() {
+    const select = $("v-job");
+    const keep = new Set(chosen());
+    try {
+      const q = new URLSearchParams();
+      if (invite.job) q.set("job", invite.job);
+      if (invite.k) q.set("k", invite.k);
+      const res = await fetch("/api/jobs" + (q.toString() ? "?" + q : ""), { headers: { Accept: "application/json" } });
+      const out = await res.json();
+      if (!res.ok || !out.ok) throw new Error("Jobs didn't load");
+      jobs = out.jobs || [];
+    } catch (err) {
+      jobs = [];
+    }
+    const was = current ? current.slug : "";
+    select.innerHTML = "";
+    if (!jobs.length) {
+      select.append(new Option(formLive ? "No open jobs right now" : "Jobs load on the live site", ""));
+      select.disabled = true;
+      pickJob("");
+      return;
+    }
+    select.disabled = false;
+    select.append(new Option("Choose a job", ""));
+    for (const job of jobs) select.append(new Option(jobLabel(job), job.slug));
+    const pick = jobs.find((j) => j.slug === (was || invite.job)) || (jobs.length === 1 ? jobs[0] : null);
+    select.value = pick ? pick.slug : "";
+    pickJob(select.value, keep);
+  }
+
+  function pickJob(slug, keep) {
+    current = jobs.find((j) => j.slug === slug) || null;
+    $("v-job-card").hidden = !current;
+    if (!current) {
+      renderDays(new Set());
+      return;
+    }
+    $("v-job-title").textContent = current.title;
+    $("v-job-where").textContent = current.invited
+      ? `${current.street}, ${place(current)}`
+      : `${place(current)}. We'll send the street address with the confirmed visit.`;
+    $("v-job-notes").textContent = current.access_notes || "";
+    $("v-job-notes").hidden = !current.access_notes;
+    renderDays(keep || new Set());
+  }
+
+  function renderDays(keep) {
+    const list = $("v-days");
+    list.innerHTML = "";
+    if (!current) return;
+    $("v-zone").textContent = current.zone;
+    let anyBest = false;
+    for (const day of current.days) {
+      const wrap = document.createElement("div");
+      wrap.className = "v-day";
+      const head = document.createElement("div");
+      head.className = "v-day-head";
+      const name = document.createElement("p");
+      name.className = "v-day-label";
+      name.textContent = day.label;
+      const all = document.createElement("button");
+      all.type = "button";
+      all.className = "v-day-all";
+      all.textContent = "All day";
+      all.setAttribute("aria-label", `Pick every window on ${day.label}`);
+      head.append(name, all);
+      const slots = document.createElement("div");
+      slots.className = "v-slots";
+      for (const w of day.windows) {
+        const label = document.createElement("label");
+        label.className = "v-slot" + (w.best ? " v-best" : "");
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.name = "windows";
+        box.value = w.start;
+        box.checked = keep.has(w.start);
+        box.setAttribute("aria-label", `${day.label}, ${w.label}${w.best ? ", the tenants are home" : ""}`);
+        label.classList.toggle("v-on", box.checked);
+        const text = document.createElement("span");
+        text.textContent = w.label;
+        label.append(box, text);
+        if (w.best) {
+          const tag = document.createElement("span");
+          tag.className = "v-best-tag";
+          tag.textContent = "Best";
+          tag.setAttribute("aria-hidden", "true");
+          label.append(tag);
+          anyBest = true;
+        }
+        slots.append(label);
+      }
+      all.addEventListener("click", () => {
+        const boxes = Array.from(slots.querySelectorAll("input"));
+        const turnOn = boxes.some((b) => !b.checked);
+        boxes.forEach((b) => { b.checked = turnOn; b.closest(".v-slot").classList.toggle("v-on", turnOn); });
+        all.textContent = turnOn ? "Clear day" : "All day";
+        timesError("");
+      });
+      slots.addEventListener("change", (event) => {
+        if (!event.target.matches("input")) return;
+        event.target.closest(".v-slot").classList.toggle("v-on", event.target.checked);
+        timesError("");
+      });
+      wrap.append(head, slots);
+      list.append(wrap);
+    }
+    $("v-best-key").hidden = !anyBest;
+  }
+
+  function timesError(msg) {
+    $("v-times-err").textContent = msg;
+    $("v-times-err").hidden = !msg;
+  }
+
+  function show(n) {
+    for (const [key, el] of Object.entries(steps)) el.hidden = Number(key) !== n;
+    $("v-done").hidden = true;
+    $("v-steps").hidden = false;
+    document.querySelectorAll("#v-steps li").forEach((li) => {
+      const step = Number(li.dataset.step);
+      if (step === n) li.setAttribute("aria-current", "step");
+      else li.removeAttribute("aria-current");
+      li.classList.toggle("v-past", step < n);
+    });
+    setStatus("");
+    if (form.getBoundingClientRect().top < 0) form.scrollIntoView({ block: "start" });
+  }
+
+  function checkStep(n) {
+    if (n === 1) {
+      const fields = Array.from(steps[1].querySelectorAll("input, select")).filter((el) => el.required);
+      const bad = fields.filter((el) => !validate(el));
+      if (!bad.length) return true;
+      track("vendor_form_error", { fields: bad.map((el) => el.name) });
+      setStatus("Some details need fixing. Check the messages under the fields.", "error");
+      bad[0].focus();
+      return false;
+    }
+    if (n === 2) {
+      const count = chosen().length;
+      const msg = !count ? "Pick at least one window you could arrive in."
+        : count > MAX_WINDOWS ? `Pick up to ${MAX_WINDOWS} windows.` : "";
+      timesError(msg);
+      if (!msg) return true;
+      track("vendor_form_error", { fields: ["windows"] });
+      setStatus(msg, "error");
+      return false;
+    }
+    return true;
+  }
+
+  function buildReview() {
+    const list = $("v-review");
+    list.innerHTML = "";
+    const add = (term, value) => {
+      const dt = document.createElement("dt");
+      dt.textContent = term;
+      const dd = document.createElement("dd");
+      dd.textContent = value;
+      list.append(dt, dd);
+    };
+    const picked = new Set(chosen());
+    add("Job", `${current.title}, ${current.invited ? current.street + ", " : ""}${place(current)}`);
+    add("Business", $("v-business").value.trim());
+    add("Contact", [$("v-contact").value.trim(), $("v-phone").value.trim(), $("v-email").value.trim()].join("\n"));
+    const byDay = current.days
+      .map((day) => {
+        const labels = day.windows.filter((w) => picked.has(w.start)).map((w) => w.label);
+        return labels.length ? `${day.label}: ${labels.join(", ")}` : "";
+      })
+      .filter(Boolean);
+    add(`Times (${current.zone})`, byDay.join("\n"));
+    const notes = $("v-notes").value.trim();
+    if (notes) add("Notes", notes);
+  }
+
+  function finish() {
+    const first = $("v-contact").value.trim().split(/\s+/)[0];
+    $("v-done-title").textContent = `Thanks, ${first}. We have your times.`;
+    $("v-done-text").textContent = current.invited
+      ? "We'll check them against the tenants' schedule and confirm one visit with you."
+      : "We'll check them against the tenants' schedule and confirm one visit with you, with the street address.";
+    for (const el of Object.values(steps)) el.hidden = true;
+    $("v-steps").hidden = true;
+    $("v-done").hidden = false;
+    setStatus("");
+    $("v-done").focus();
+  }
+
+  form.addEventListener("focusin", () => trackOnce("vendor_form_started"));
+  $("v-job").addEventListener("change", (event) => { pickJob(event.target.value); validate(event.target); });
+  Object.values(fieldIds).forEach((id) => {
+    const el = $(id);
+    el.addEventListener("blur", () => { if (el.value.trim() || el.hasAttribute("aria-invalid")) validate(el); });
+  });
+
+  form.addEventListener("click", (event) => {
+    const go = event.target.closest("[data-go]");
+    if (!go) return;
+    const to = Number(go.dataset.go);
+    const from = Number((go.closest(".v-step").id.match(/\d$/) || [9])[0]);
+    if (to > from && !checkStep(from)) return;
+    if (to === 3) buildReview();
+    show(to);
+    const first = steps[to].querySelector("select, input, textarea, button");
+    if (first && to < from) first.focus();
+  });
+
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!checkStep(1)) { show(1); return; }
+    if (!checkStep(2)) { show(2); return; }
+    const facts = { job: current.slug, windows: chosen().length, source: $("v-source").value || "not given" };
+    if (!formLive) {
+      setStatus("This preview isn't connected, so nothing was sent.", "error");
+      return;
+    }
+    const data = {
+      job: current.slug,
+      k: current.invited ? invite.k : "",
+      business_name: $("v-business").value.trim(),
+      contact_name: $("v-contact").value.trim(),
+      phone: $("v-phone").value.trim(),
+      email: $("v-email").value.trim(),
+      source: $("v-source").value,
+      notes: $("v-notes").value.trim(),
+      windows: chosen(),
+      company_website: $("v-website").value,
+      elapsed_ms: Date.now() - pageLoaded,
+    };
+    const button = form.querySelector('button[type="submit"]');
+    button.disabled = true;
+    setStatus("Sending…");
+    try {
+      const res = await fetch("/api/vendors", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (res.status === 400 && Array.isArray(out.fields)) {
+        track("vendor_form_failed", { job: facts.job });
+        if (out.fields.includes("job")) {
+          await loadJobs();
+          show(1);
+          showError($("v-job"), "This job is no longer open. Choose another job.");
+          setStatus("This job is no longer open.", "error");
+          return;
+        }
+        if (out.fields.includes("windows")) {
+          await loadJobs();
+          show(2);
+          timesError("Some of the times you picked have passed. Check your times and send again.");
+          setStatus("Some of the times you picked have passed.", "error");
+          return;
+        }
+        show(1);
+        out.fields.forEach((name) => { if (fieldIds[name]) showError($(fieldIds[name]), "Check this and send again."); });
+        setStatus("Some details need fixing. Check the messages under the fields.", "error");
+        return;
+      }
+      if (!res.ok || !out.ok) throw new Error(out.error || "Not sent");
+      finish();
+      track("vendor_form_sent", facts);
+    } catch (err) {
+      track("vendor_form_failed", { job: facts.job });
+      setStatus("We couldn't send your times. Check your connection and try again.", "error");
+    } finally {
+      button.disabled = false;
+    }
+  });
+
+  loadJobs();
+})();
+</script>
+</body></html>
