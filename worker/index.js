@@ -27,6 +27,8 @@ import { EmailMessage } from "cloudflare:email";
 
 // Emails go out from the site's own domain, which has Cloudflare Email Routing turned on.
 const FROM = "leads@prospecthorizon.properties";
+// Hansen's notices about vendors (their times and their estimates) come from this address (Hansen, 2026-12-11).
+const VENDOR_NOTICE_FROM = "vendors@prospecthorizon.properties";
 
 // The business was renamed Prospect Horizon on 2026-12-10. Each old address sends visitors to the same page on
 // the new one, and www goes to the main address.
@@ -402,10 +404,10 @@ async function notifyVendor(env, id, job, vendor, picked, invited, origin) {
 
   const tag = env.ENVIRONMENT === "staging" ? "[STAGING] " : "";
   const subject = `${tag}Vendor times: ${vendor.business_name}, ${job.title}`;
-  const raw = rawEmail(env, { replyTo: vendor.email, subject, text, messageId: `vendor-${id}` });
+  const raw = rawEmail(env, { from: VENDOR_NOTICE_FROM, replyTo: vendor.email, subject, text, messageId: `vendor-${id}` });
 
   try {
-    await env.LEAD_EMAIL.send(new EmailMessage(FROM, env.LEAD_TO, raw));
+    await env.LEAD_EMAIL.send(new EmailMessage(VENDOR_NOTICE_FROM, env.LEAD_TO, raw));
     await env.DB.prepare("UPDATE vendor_responses SET emailed = 1 WHERE id = ?").bind(id).run();
   } catch (err) {
     console.error("Vendor email failed", id, err && err.message);
@@ -1099,8 +1101,8 @@ async function notifyEstimateEmail(env, vendor, links, total, note) {
   ].join("\n");
   const subject = `${tag(env)}Estimate from ${vendor.business_name}: ${first.title}`;
   try {
-    await env.LEAD_EMAIL.send(new EmailMessage(FROM, env.LEAD_TO,
-      rawEmail(env, { replyTo: vendor.email, subject, text, messageId: `estimate-${first.id}` })));
+    await env.LEAD_EMAIL.send(new EmailMessage(VENDOR_NOTICE_FROM, env.LEAD_TO,
+      rawEmail(env, { from: VENDOR_NOTICE_FROM, replyTo: vendor.email, subject, text, messageId: `estimate-${first.id}` })));
   } catch (err) {
     console.error("Estimate email failed", first.id, err && err.message);
   }
@@ -1199,9 +1201,9 @@ async function sha256hex(s) {
 
 // ---------- Shared helpers ----------
 
-function rawEmail(env, { replyTo, subject, text, messageId }) {
+function rawEmail(env, { from = FROM, replyTo, subject, text, messageId }) {
   return [
-    `From: Prospect Horizon website <${FROM}>`,
+    `From: Prospect Horizon website <${from}>`,
     `To: <${env.LEAD_TO}>`,
     `Reply-To: <${replyTo}>`,
     `Subject: ${encodeHeader(subject)}`,
