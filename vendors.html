@@ -71,7 +71,13 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
 .v-day-label { font-weight: 650; }
 .v-day-all { font: 500 0.88rem/1.2 var(--sans); color: var(--muted); background: none; border: 0; padding: 6px 2px; text-decoration: underline; cursor: pointer; }
 .v-day-all:hover { color: var(--ink); }
-.v-slots { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px 8px; }
+/* Six windows a day: one row of six when the form is wide enough, otherwise two rows of three. */
+.v-days { container-type: inline-size; }
+.v-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 8px; }
+@container (min-width: 540px) {
+  .v-slots { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .v-slot { padding-inline: 2px; font-size: 0.84rem; white-space: nowrap; }
+}
 .v-slot { position: relative; display: flex; align-items: center; justify-content: center; min-height: 46px; padding: 8px 4px; text-align: center; font-size: 0.9rem; font-weight: 500; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
 .v-slot input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .v-slot.v-on { background: var(--lamp); border-color: var(--lamp); color: var(--lamp-ink); font-weight: 650; }
@@ -85,7 +91,6 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
 .v-done h2 { font-size: var(--t2); }
 .v-done:focus { outline: none; }
 @media (max-width: 560px) {
-  .v-slots { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .v-slot { font-size: 0.86rem; }
   .v-review { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .v-review dd { margin-bottom: 10px; }
@@ -152,13 +157,13 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
         </div>
         <div class="row two">
           <div class="field">
-            <label for="v-phone">Phone</label>
-            <input id="v-phone" name="phone" type="tel" autocomplete="tel" required maxlength="40" data-msg="Enter your phone number." data-check="phone" aria-describedby="v-phone-err">
+            <label for="v-phone">Phone <span class="opt">(U.S. or Canada)</span></label>
+            <input id="v-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="40" data-msg="Enter your phone number." data-check="phone" aria-describedby="v-phone-err">
             <p class="err" id="v-phone-err" hidden></p>
           </div>
           <div class="field">
             <label for="v-email">Email</label>
-            <input id="v-email" name="email" type="email" autocomplete="email" required maxlength="200" data-msg="Enter your email address." data-check="email" aria-describedby="v-email-err">
+            <input id="v-email" name="email" type="email" autocomplete="email" autocapitalize="off" spellcheck="false" required maxlength="200" data-msg="Enter your email address." data-check="email" aria-describedby="v-email-err">
             <p class="err" id="v-email-err" hidden></p>
           </div>
         </div>
@@ -167,8 +172,8 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
           <select id="v-source" name="source">
             <option value="">Choose</option>
             <option value="thumbtack">Thumbtack</option>
-            <option value="web">Another website or app</option>
-            <option value="other">Another way</option>
+            <option value="angi">Angi</option>
+            <option value="other">Others</option>
           </select>
         </div>
         <div class="v-actions">
@@ -179,7 +184,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
       <div class="v-step" id="v-step-2" hidden>
         <fieldset class="times" aria-describedby="v-times-hint v-times-err">
           <legend>When could you arrive?</legend>
-          <p class="v-hint" id="v-times-hint">Tap every 2-hour window that works, in <span id="v-zone">the job's local time</span>. <span class="v-best-key" id="v-best-key" hidden><span class="v-best-tag">Best</span>means the tenants are home.</span></p>
+          <p class="v-hint" id="v-times-hint">Tap every 2-hour window that works, in <span id="v-zone">the job's local time</span>. <span class="v-best-key" id="v-best-key" hidden><span class="v-best-tag">Best</span>marks the tenants' preferred time.</span></p>
           <div class="v-days" id="v-days"></div>
           <p class="err" id="v-times-err" hidden></p>
         </fieldset>
@@ -245,10 +250,40 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
   const tracked = new Set();
   const trackOnce = (name, props) => { if (!tracked.has(name)) { tracked.add(name); track(name, props); } };
 
-  // The same field checks as the home page's contact form.
+  // The same checks as the server (worker/index.js: emailShape and usPhone). The server also checks that the
+  // email's domain can receive mail.
+  function emailShape(v) {
+    if (v.length > 254) return false;
+    const at = v.lastIndexOf("@");
+    if (at < 1) return false;
+    const local = v.slice(0, at);
+    const domain = v.slice(at + 1);
+    if (local.length > 64 || /^\.|\.$|\.\./.test(local)) return false;
+    return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local) &&
+      /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/.test(domain);
+  }
+  // Area codes of the Caribbean and Bermuda, which share the +1 numbering plan with the U.S. and Canada.
+  const NOT_US_CA = new Set([
+    "242", "246", "264", "268", "284", "345", "441", "473", "649", "658", "664",
+    "721", "758", "767", "784", "809", "829", "849", "868", "869", "876",
+  ]);
+  // A U.S. or Canadian number written as "(404) 555-0123", or "" if it isn't one.
+  function usPhone(raw) {
+    const s = String(raw || "").trim();
+    if (!/^\+?[\d\s().-]+$/.test(s)) return "";
+    let d = s.replace(/\D/g, "");
+    if (s.startsWith("+") && !(d.length === 11 && d[0] === "1")) return "";
+    if (d.length === 11 && d[0] === "1") d = d.slice(1);
+    if (d.length !== 10) return "";
+    const area = d.slice(0, 3);
+    const exchange = d.slice(3, 6);
+    if (!/^[2-9][0-8]\d$/.test(area) || /^[2-9]11$/.test(area) || NOT_US_CA.has(area)) return "";
+    if (!/^[2-9]\d\d$/.test(exchange) || /^[2-9]11$/.test(exchange)) return "";
+    return `(${area}) ${exchange}-${d.slice(6)}`;
+  }
   const checks = {
-    email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || "Enter an email address like name@example.com.",
-    phone: (v) => v.replace(/\D/g, "").length >= 10 || "Enter a phone number with at least 10 digits.",
+    email: (v) => emailShape(v) || "Enter an email address like name@example.com.",
+    phone: (v) => !!usPhone(v) || "Enter a U.S. or Canadian phone number, like (404) 555-0123.",
   };
 
   function validate(el) {
@@ -285,7 +320,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
   const form = $("v-form");
   const status = $("v-status");
   const invite = window.__invite || { job: "", k: "" };
-  const MAX_WINDOWS = 60;
+  const MAX_WINDOWS = 84;
   const steps = { 1: $("v-step-1"), 2: $("v-step-2"), 3: $("v-step-3") };
   const fieldIds = { job: "v-job", business_name: "v-business", contact_name: "v-contact", phone: "v-phone", email: "v-email", source: "v-source" };
   let jobs = [];
@@ -378,7 +413,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
         box.name = "windows";
         box.value = w.start;
         box.checked = keep.has(w.start);
-        box.setAttribute("aria-label", `${day.label}, ${w.label}${w.best ? ", the tenants are home" : ""}`);
+        box.setAttribute("aria-label", `${day.label}, ${w.label}${w.best ? ", the tenants' preferred time" : ""}`);
         label.classList.toggle("v-on", box.checked);
         const text = document.createElement("span");
         text.textContent = w.label;
@@ -497,6 +532,11 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     const el = $(id);
     el.addEventListener("blur", () => { if (el.value.trim() || el.hasAttribute("aria-invalid")) validate(el); });
   });
+  // A valid phone number is rewritten the standard way, like (404) 555-0123.
+  $("v-phone").addEventListener("blur", () => {
+    const tidy = usPhone($("v-phone").value);
+    if (tidy) $("v-phone").value = tidy;
+  });
 
   form.addEventListener("click", (event) => {
     const go = event.target.closest("[data-go]");
@@ -559,7 +599,8 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
           return;
         }
         show(1);
-        out.fields.forEach((name) => { if (fieldIds[name]) showError($(fieldIds[name]), "Check this and send again."); });
+        const said = out.messages || {};
+        out.fields.forEach((name) => { if (fieldIds[name]) showError($(fieldIds[name]), said[name] || "Check this and send again."); });
         setStatus("Some details need fixing. Check the messages under the fields.", "error");
         return;
       }

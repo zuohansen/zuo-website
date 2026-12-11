@@ -45,12 +45,12 @@ const VENDOR_LIMITS = {
   business_name: 120, contact_name: 80, phone: 40, email: 200, source: 20, notes: 1000, job: 80, k: 80,
 };
 const VENDOR_REQUIRED = ["business_name", "contact_name", "phone", "email", "job"];
-// Where the vendor heard about the job. The page names only Thumbtack; vendors from any other site pick "web".
-const SOURCES = { "": "not given", thumbtack: "Thumbtack", web: "another website or app", other: "another way" };
-const MAX_WINDOWS = 60; // the most windows one vendor can send: 12 days of 5 windows
+// Where the vendor heard about the job (Hansen's list, 2026-12-11).
+const SOURCES = { "": "not given", thumbtack: "Thumbtack", angi: "Angi", other: "Others" };
+const MAX_WINDOWS = 84; // the most windows one vendor can send: 14 days of 6 windows
 const HOLD_CAP = 20; // the most calendar holds made for one vendor, earliest first
-const DAY_START = 8; // the first window starts at 8 AM, in the job's time zone
-const DAY_END = 18; // the last window ends by 6 PM
+const DAY_START = 7; // the first window starts at 7 AM, in the job's time zone (Hansen, 2026-12-11)
+const DAY_END = 19; // the last window ends by 7 PM: 7–9, 9–11, 11–1, 1–3, 3–5 and 5–7
 
 // Short links for each outreach channel. Each one opens the home page with tags that analytics reads, so you can
 // see which channel each visitor came from. To add a channel, add a line here.
@@ -256,8 +256,12 @@ async function vendorTimes(request, env, ctx) {
   vendor.source = vendor.source.toLowerCase();
 
   const problems = VENDOR_REQUIRED.filter((name) => !vendor[name]);
-  if (vendor.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(vendor.email)) problems.push("email");
-  if (vendor.phone && vendor.phone.replace(/\D/g, "").length < 10) problems.push("phone");
+  if (vendor.email && !emailShape(vendor.email)) problems.push("email");
+  if (vendor.phone) {
+    const phone = usPhone(vendor.phone);
+    if (phone) vendor.phone = phone;
+    else problems.push("phone");
+  }
   if (!Object.hasOwn(SOURCES, vendor.source)) problems.push("source");
 
   const job = vendor.job
@@ -282,6 +286,16 @@ async function vendorTimes(request, env, ctx) {
     if (!picked.length || picked.length !== asked.length || asked.length > MAX_WINDOWS) problems.push("windows");
   }
   if (problems.length) return reply({ ok: false, error: "Some details need fixing.", fields: problems }, 400);
+
+  // Last, and only when everything else is right: can the email's domain receive mail at all?
+  if (!(await mailDomainOk(vendor.email.slice(vendor.email.lastIndexOf("@") + 1)))) {
+    return reply({
+      ok: false,
+      error: "Some details need fixing.",
+      fields: ["email"],
+      messages: { email: "We couldn't find a mail server for this email address. Check it for typos." },
+    }, 400);
+  }
 
   const invited = sameKey(vendor.k, job.invite_key);
   // One batch runs as one transaction, and the database takes writes one at a time, so max(id) is this answer.
@@ -319,7 +333,7 @@ async function notifyVendor(env, id, job, vendor, picked, invited) {
     "",
     `Times they can arrive (${zoneName(job.timezone)}):`,
     ...picked.map((w) => [
-      `- ${w.day}, ${w.label}${w.best ? " (the tenants are home)" : ""}`,
+      `- ${w.day}, ${w.label}${w.best ? " (the tenants' preferred time)" : ""}`,
       `  Add to Google Calendar: ${calendarLink(job, vendor, w, address)}`,
     ].join("\n")),
     "",
@@ -367,7 +381,7 @@ async function holdOnCalendar(env, id, job, vendor, picked) {
         body: JSON.stringify({
           summary: `Hold: ${vendor.business_name} · ${job.trade}`,
           description: `${vendor.contact_name}, ${vendor.phone}, ${vendor.email}\nJob: ${job.title}` +
-            `${w.best ? "\nThe tenants are home in this window." : ""}`,
+            `${w.best ? "\nThis is the tenants' preferred time." : ""}`,
           location: `${job.street}, ${job.city}, ${job.state} ${job.zip}`,
           start: { dateTime: w.start },
           end: { dateTime: w.end },
@@ -503,6 +517,72 @@ function sameKey(given, stored) {
   let diff = 0;
   for (let i = 0; i < given.length; i++) diff |= given.charCodeAt(i) ^ stored.charCodeAt(i);
   return diff === 0;
+}
+
+// An email address with a sensible shape: name@domain.tld, with no spaces, no doubled dots and a real-looking
+// ending. vendors.html runs the same check in the browser.
+function emailShape(v) {
+  if (v.length > 254) return false;
+  const at = v.lastIndexOf("@");
+  if (at < 1) return false;
+  const local = v.slice(0, at);
+  const domain = v.slice(at + 1);
+  if (local.length > 64 || /^\.|\.$|\.\./.test(local)) return false;
+  return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local) &&
+    /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/.test(domain);
+}
+
+// Area codes in the North American numbering plan that belong to countries other than the U.S. and Canada:
+// the Caribbean and Bermuda (general knowledge). U.S. territories such as Puerto Rico and Guam stay allowed.
+const NOT_US_CA = new Set([
+  "242", "246", "264", "268", "284", "345", "441", "473", "649", "658", "664",
+  "721", "758", "767", "784", "809", "829", "849", "868", "869", "876",
+]);
+
+// A U.S. or Canadian phone number, written as "(404) 555-0123", or "" if it isn't one. It takes 10 digits, or 11
+// starting with 1, with the usual spaces, dots, dashes and brackets. Area and exchange codes start with 2–9, and
+// service codes like 911 are refused. vendors.html runs the same check in the browser.
+function usPhone(raw) {
+  const s = String(raw || "").trim();
+  if (!/^\+?[\d\s().-]+$/.test(s)) return "";
+  let d = s.replace(/\D/g, "");
+  if (s.startsWith("+") && !(d.length === 11 && d[0] === "1")) return "";
+  if (d.length === 11 && d[0] === "1") d = d.slice(1);
+  if (d.length !== 10) return "";
+  const area = d.slice(0, 3);
+  const exchange = d.slice(3, 6);
+  if (!/^[2-9][0-8]\d$/.test(area) || /^[2-9]11$/.test(area) || NOT_US_CA.has(area)) return "";
+  if (!/^[2-9]\d\d$/.test(exchange) || /^[2-9]11$/.test(exchange)) return "";
+  return `(${area}) ${exchange}-${d.slice(6)}`;
+}
+
+// Asks Cloudflare's public DNS whether an email domain can receive mail: a mail (MX) record, or else an address
+// (A) record. A domain that publishes "0 ." says it takes no mail. If DNS can't be reached in time, the check
+// passes, so a slow lookup never blocks a vendor.
+async function mailDomainOk(domain) {
+  const ask = async (type) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 1500);
+    try {
+      const res = await fetch(`https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(domain)}&type=${type}`, {
+        headers: { Accept: "application/dns-json" },
+        signal: controller.signal,
+      });
+      return res.ok ? await res.json() : null;
+    } catch {
+      return null;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const mx = await ask("MX");
+  if (!mx) return true;
+  if (mx.Status === 3) return false; // the domain doesn't exist
+  const servers = (mx.Answer || []).filter((r) => r.type === 15).map((r) => String(r.data).trim());
+  if (servers.length) return !servers.every((r) => /^0\s+\.$/.test(r));
+  const a = await ask("A");
+  if (!a) return true;
+  return (a.Answer || []).some((r) => r.type === 1);
 }
 
 // ---------- Shared helpers ----------
