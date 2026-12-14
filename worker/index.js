@@ -696,7 +696,7 @@ async function welcomeVendor(env, job, vendor, picked) {
   }
 }
 
-// Emails say "Text" for the business line, which an AI agent watches (Hansen, 2026-12-14). The site keeps "Call or text".
+// Emails say "Text" for the business line, which an AI agent watches (Hansen, 2026-12-14). The site says "Text or call", with a text-message link (Hansen, 2026-12-14).
 const SIGNATURE = ["Hansen", "Prospect Horizon Properties", "Text (470) 470-4669"];
 const firstName = (name) => String(name).trim().split(/\s+/)[0];
 const hourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
