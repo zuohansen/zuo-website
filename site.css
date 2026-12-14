@@ -233,6 +233,8 @@ p { margin: 0; text-wrap: pretty; }
   .nav-extra { color: var(--night-ink); font-weight: 600; }
 }
 @media (max-width: 560px) { .brand-sub { display: none; } .brand-name { font-size: 1.15rem; } .header-actions .btn { white-space: nowrap; } }
+/* "Properties" drops to a second line on phones, so the longer name (2026-12-14) leaves room for the buttons. */
+@media (max-width: 560px) { .brand-last { display: block; } }
 .menu-icon { display: none; }
 @media (max-width: 420px) { .brand { gap: 8px; } .brand-name { font-size: 1.05rem; } }
 /* On small phones the Menu button becomes an icon, so the name, "Get started" and Menu stay on one row down to

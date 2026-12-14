@@ -854,11 +854,11 @@ async function vendorSignIn(request, env, ctx) {
         if (!link) return;
         await sendVendorEmail(env, {
           to: email,
-          subject: `${tag(env)}Your Prospect Horizon sign-in link`,
+          subject: `${tag(env)}Your Prospect Horizon Properties sign-in link`,
           text: [
             `Hi ${firstName(found.contact_name)},`,
             "",
-            "Here is your link to your Prospect Horizon vendor page:",
+            "Here is your link to your Prospect Horizon Properties vendor page:",
             link,
             "",
             `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
@@ -1180,7 +1180,7 @@ function textToHtml(text) {
 // A small page built here, with no analytics, for the sign-in link steps.
 function miniPage(title, heading, inner, status = 200) {
   const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Prospect Horizon</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Prospect Horizon Properties</title>
 <meta name="robots" content="noindex, nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
 <link rel="stylesheet" href="/site.css">
@@ -1188,7 +1188,7 @@ function miniPage(title, heading, inner, status = 200) {
 .mini h1{font-size:1.6rem}.mini-choices{display:grid;gap:8px;margin:0 0 16px;padding:0;border:0}
 .mini-choices legend{font-weight:650;margin-bottom:6px}.mini-note{margin:0 0 16px}.mini-choice{display:flex;gap:10px;align-items:center;padding:10px 12px;
 border:1px solid var(--line);border-radius:8px;cursor:pointer}.mini-brand{margin:0;font-family:var(--serif);font-weight:650;color:var(--lamp)}.mini a{color:inherit}.mini .btn{justify-self:start}</style></head>
-<body><main class="contact mini"><div class="lead-form"><p class="mini-brand">Prospect Horizon</p><h1>${heading}</h1>${inner}</div></main></body></html>`;
+<body><main class="contact mini"><div class="lead-form"><p class="mini-brand">Prospect Horizon Properties</p><h1>${heading}</h1>${inner}</div></main></body></html>`;
   return new Response(html, {
     status,
     // "origin" sends only the site's address onward, never the link's code. ("no-referrer" would make Chrome send
@@ -1216,7 +1216,7 @@ async function sha256hex(s) {
 
 function rawEmail(env, { from = FROM, replyTo, subject, text, messageId }) {
   return [
-    `From: Prospect Horizon website <${from}>`,
+    `From: Prospect Horizon Properties website <${from}>`,
     `To: <${env.LEAD_TO}>`,
     `Reply-To: <${replyTo}>`,
     `Subject: ${encodeHeader(subject)}`,
