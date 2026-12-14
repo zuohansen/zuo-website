@@ -695,7 +695,8 @@ async function welcomeVendor(env, job, vendor, picked) {
   }
 }
 
-const SIGNATURE = ["Hansen", "Prospect Horizon Properties", "Call or text (470) 470-4669"];
+// The business line takes texts only; an AI agent watches it (Hansen, 2026-12-14).
+const SIGNATURE = ["Hansen", "Prospect Horizon Properties", "Text (470) 470-4669"];
 const firstName = (name) => String(name).trim().split(/\s+/)[0];
 const hourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
 
@@ -724,7 +725,7 @@ async function visitConfirmPage(url, env) {
 async function confirmTarget(env, t) {
   const answer = await env.DB.prepare(
     `SELECT r.id, r.business_name, r.contact_name, r.phone, r.email, j.id AS job_id, j.title, j.street, j.city, j.state,
-       j.zip, j.access_notes, j.timezone FROM visit_links l JOIN vendor_responses r ON r.id = l.response_id
+       j.zip, j.access_notes, j.estimate_request, j.timezone FROM visit_links l JOIN vendor_responses r ON r.id = l.response_id
      JOIN jobs j ON j.id = r.job_id WHERE l.token_hash = ? AND l.expires_at > ?`
   ).bind(await sha256hex(t), new Date().toISOString()).first();
   if (!answer) return null;
@@ -782,8 +783,13 @@ async function confirmVisit(request, env) {
     "",
     `This link works once, until ${AFTER_VISIT_DAYS} days after the visit. After that, get a new one at ` +
       `${origin}/vendors/sign-in with this email address.`,
-    "",
-    "If you can't make it, reply to this email, or call or text me at the number below.",
+    ""
+  );
+  // What the owner asked every roofer for in the first message (the job's estimate_request), so it travels with
+  // the upload link (Hansen, 2026-12-14).
+  if (answer.estimate_request) lines.push("With your estimate, please include:", answer.estimate_request, "");
+  lines.push(
+    "If you can't make it, reply to this email, or text me at the number below.",
     "",
     ...SIGNATURE
   );

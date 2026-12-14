@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS jobs (
   state        TEXT    NOT NULL,
   zip          TEXT    NOT NULL,
   access_notes TEXT,
+  -- What the vendor should include with the estimate; sent in the visit confirmation. Added 2026-12-14; on an
+  -- existing database: ALTER TABLE jobs ADD COLUMN estimate_request TEXT;
+  estimate_request TEXT,
   timezone     TEXT    NOT NULL DEFAULT 'America/New_York',
   days_ahead   INTEGER NOT NULL DEFAULT 14,
   block_hours  INTEGER NOT NULL DEFAULT 2,
