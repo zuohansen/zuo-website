@@ -1,7 +1,6 @@
 # Prospect Horizon Properties website
 
-The website for Prospect Horizon Properties (formerly Zuo Property Management), a repair-first property manager for owners of single-family rentals and
-multi-family rentals with up to four units.
+The website for Prospect Horizon Properties (formerly Zuo Property Management), a no-fee property managers for landlords tired of paying a manager who does nothing, then takes their time on repairs
 
 Live site: https://prospecthorizon.properties
 
