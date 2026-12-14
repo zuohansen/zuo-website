@@ -659,6 +659,7 @@ const AFTER_VISIT_DAYS = 7; // the link in the visit confirmation works until th
 const SIGN_IN_LINK_MINUTES = 30; // links asked for on /vendors/sign-in
 const LINKS_PER_HOUR = 3; // the most sign-in links, or emails with their times, one vendor gets in an hour
 const CONFIRM_LINK_DAYS = 30; // Hansen's "Confirm a visit" link
+const NOTE_MAX = 1000; // characters in Hansen's note to the vendor
 const MAX_FILE_BYTES = 20 * 1024 * 1024; // 20 MB per file
 const MAX_FILES = 5; // files per upload
 const UPLOADS_PER_HOUR = 20; // files per vendor and job in an hour
@@ -718,6 +719,9 @@ async function visitConfirmPage(url, env) {
     `<p>${esc(answer.title)}, ${esc(answer.city)}, ${esc(answer.state)}. Times are ${esc(zoneName(answer.timezone))}.</p>${now}
      <form method="post" action="/api/visits/confirm"><input type="hidden" name="t" value="${t}">
      <fieldset class="mini-choices"><legend>Pick the visit time</legend>${options}</fieldset>
+     <div class="field mini-note"><label for="comment">Note to ${esc(answer.contact_name)} (optional)</label>
+     <textarea id="comment" name="comment" rows="4" maxlength="${NOTE_MAX}"
+       placeholder="Added to the confirmation email, after the line that confirms the visit."></textarea></div>
      <button class="btn btn-lamp" type="submit">Confirm and email ${esc(answer.contact_name)}</button></form>`);
 }
 
@@ -750,6 +754,8 @@ async function confirmVisit(request, env) {
   }
   const t = String(form.get("t") || "");
   const start = String(form.get("start") || "");
+  // Hansen's optional note to the vendor (2026-12-14), printed in the email as its own paragraph.
+  const note = String(form.get("comment") || "").replace(/\r\n?/g, "\n").trim().slice(0, NOTE_MAX);
   const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
   if (!found) return miniPage("Link not valid", "This link isn't valid", "<p>It may have expired. Use the link in a newer vendor email.</p>", 404);
   const { answer, slots } = found;
@@ -772,6 +778,7 @@ async function confirmVisit(request, env) {
     "",
     `Your visit for "${answer.title}" is confirmed.`,
     "",
+    ...(note ? [note, ""] : []),
     `When: ${when} (${zoneName(answer.timezone)}). Please arrive within that window.`,
     `Where: ${answer.street}, ${answer.city}, ${answer.state} ${answer.zip}`,
   ];
@@ -801,7 +808,7 @@ async function confirmVisit(request, env) {
   const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
   return sent
     ? miniPage("Visit confirmed", "Visit confirmed",
-      `<p>${esc(answer.business_name)}: ${esc(when)} (${esc(zoneName(answer.timezone))}).</p><p>We emailed ${esc(answer.contact_name)} the time, the address and their link to upload the estimate after the visit.</p>`)
+      `<p>${esc(answer.business_name)}: ${esc(when)} (${esc(zoneName(answer.timezone))}).</p><p>We emailed ${esc(answer.contact_name)} the time, the address${note ? ", your note" : ""} and their link to upload the estimate after the visit.</p>`)
     : miniPage("Email not sent", "Saved, but the email didn't go out",
       `<p>The visit is saved: ${esc(when)}. Call or text ${esc(answer.contact_name)} at ${esc(answer.phone)}, or try again from the same link.</p>`, 502);
 }
@@ -1179,7 +1186,7 @@ function miniPage(title, heading, inner, status = 200) {
 <link rel="stylesheet" href="/site.css">
 <style>.mini{min-height:100vh;display:grid;place-items:center;padding:24px}.mini .lead-form{width:min(460px,100%)}
 .mini h1{font-size:1.6rem}.mini-choices{display:grid;gap:8px;margin:0 0 16px;padding:0;border:0}
-.mini-choices legend{font-weight:650;margin-bottom:6px}.mini-choice{display:flex;gap:10px;align-items:center;padding:10px 12px;
+.mini-choices legend{font-weight:650;margin-bottom:6px}.mini-note{margin:0 0 16px}.mini-choice{display:flex;gap:10px;align-items:center;padding:10px 12px;
 border:1px solid var(--line);border-radius:8px;cursor:pointer}.mini-brand{margin:0;font-family:var(--serif);font-weight:650;color:var(--lamp)}.mini a{color:inherit}.mini .btn{justify-self:start}</style></head>
 <body><main class="contact mini"><div class="lead-form"><p class="mini-brand">Prospect Horizon</p><h1>${heading}</h1>${inner}</div></main></body></html>`;
   return new Response(html, {
