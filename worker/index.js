@@ -696,7 +696,7 @@ async function welcomeVendor(env, job, vendor, picked) {
   }
 }
 
-// The business line takes texts only; an AI agent watches it (Hansen, 2026-12-14).
+// Emails say "Text" for the business line, which an AI agent watches (Hansen, 2026-12-14). The site keeps "Call or text".
 const SIGNATURE = ["Hansen", "Prospect Horizon Properties", "Text (470) 470-4669"];
 const firstName = (name) => String(name).trim().split(/\s+/)[0];
 const hourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
