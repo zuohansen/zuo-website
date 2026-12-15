@@ -300,6 +300,19 @@ describe("Pages and Google's sign-in pass-through", () => {
     expect(action).toContain('data-portal="action"');
   });
 
+  it("every box's description links point at elements on its page (the 2026-12-15 Save password bug)", async () => {
+    for (const path of ["/owners", "/tenants", "/account/action"]) {
+      const html = await (await call(path)).text();
+      const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+      for (const [, list] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
+        const parts = list.split(/\s+/);
+        // Since the React rebuild, errors come from page state, not from looking up an ID ending in -err.
+        // React Aria's own IDs (react-aria-…) are linked up in the browser once the page loads.
+        for (const id of parts.filter((id) => !id.startsWith("react-aria-"))) expect(ids.has(id), `${path}: ${id} exists`).toBe(true);
+      }
+    }
+  });
+
   it("the pages' Firebase project is the one the Worker checks passes against", async () => {
     // The pages are React now: Firebase's web settings sit in one of the script files each page loads.
     const projectId = new RegExp(`projectId:\\s*["'\`]${env.FIREBASE_PROJECT_ID}["'\`]`);
