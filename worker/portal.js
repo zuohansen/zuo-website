@@ -29,7 +29,9 @@ const PASSWORD_LINK_MINUTES = 60; // Firebase's password codes also last an hour
 const PASSWORD_LINKS_PER_HOUR = 3; // per email address
 const SESSIONS_PER_HOUR = 20; // new sessions per account
 
-const PAGES = { "/owners": "/owners", "/tenants": "/tenants", "/account/action": "/account-action" };
+// The React pages, built ahead of time to build/client/<address>/index.html (react-router.config.ts). The asset
+// request carries no query string, so the link's one-time code never reaches the file lookup.
+const PAGES = { "/owners": "/owners", "/tenants": "/tenants", "/account/action": "/account/action" };
 
 // The answer for a portal address, or null when the address isn't the portal's.
 export function portalRoute(request, url, env, ctx) {

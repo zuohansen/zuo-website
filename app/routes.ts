@@ -7,4 +7,7 @@ export default [
   route("vendors/account", "routes/vendor-account.tsx"),
   route("vendors/continue", "routes/vendor-continue.tsx"),
   route("visits/confirm", "routes/visit-confirm.tsx"),
+  route("owners", "routes/owners.tsx"),
+  route("tenants", "routes/tenants.tsx"),
+  route("account/action", "routes/account-action.tsx"),
 ] satisfies RouteConfig;

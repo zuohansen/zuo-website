@@ -17,7 +17,6 @@ import Tenants from "../home/Tenants";
 import Pricing from "../home/Pricing";
 import About from "../home/About";
 import Contact from "../home/Contact";
-import LoginDialog from "../home/LoginDialog";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Prospect Horizon Properties" },
@@ -34,9 +33,9 @@ export const handle: PageHandle = {
   headScripts: [
     `/* The old GitHub Pages copy sends visitors to the real site. */ if (/\\.github\\.io$/.test(location.hostname)) location.replace("https://prospecthorizon.properties/" + location.hash);`,
   ],
-  // Recordings leave out the contact and log-in forms entirely, and nothing anyone types is recorded.
+  // Recordings leave out the contact form entirely, and nothing anyone types is recorded.
   analytics: {
-    session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form" },
+    session_recording: { maskAllInputs: true, blockSelector: ".lead-form" },
   },
 };
 
@@ -76,7 +75,6 @@ export default function Home() {
         <Contact />
       </main>
       <SiteFooter variant="home" />
-      <LoginDialog />
     </>
   );
 }

@@ -74,10 +74,30 @@ const CHANNELS = {
   "/friend": "utm_source=network&utm_medium=referral",
 };
 
+// Old page addresses that people may have saved or been sent, and where those pages live now (2026-12-15, after
+// the site moved to React). Each one answers 301 to the new address, keeping the query string.
+const OLD_PAGES = {
+  "/vendor-sign-in": "/vendors/sign-in",
+  "/vendor-sign-in.html": "/vendors/sign-in",
+  "/vendor-account": "/vendors/account",
+  "/vendor-account.html": "/vendors/account",
+  "/owners.html": "/owners",
+  "/tenants.html": "/tenants",
+  "/account-action.html": "/account/action",
+};
+
+// The build's files in /assets/ have a fingerprint of their contents in their names, so a changed file always gets a
+// new name. Browsers may keep them for a year without asking again.
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
 export default {
   async fetch(request, env, ctx) {
-    const response = await route(request, env, ctx);
+    let response = await route(request, env, ctx);
     const path = new URL(request.url).pathname;
+    if (path.startsWith("/assets/") && (response.ok || response.status === 304)) {
+      response = new Response(response.body, response);
+      response.headers.set("Cache-Control", IMMUTABLE);
+    }
     // Staging, the vendors and portal pages, the data addresses and the estimate files must never show up in search
     // results.
     if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|vendor-|api\/|estimates\/|visits\/|owners|tenants|account|__\/)/.test(path)) return response;
@@ -144,6 +164,9 @@ async function route(request, env, ctx) {
   }
   const file = url.pathname.match(/^\/estimates\/(\d+)\/([A-Za-z0-9_-]{20,100})$/);
   if (file && request.method === "GET") return downloadEstimate(env, Number(file[1]), file[2]);
+
+  const newPage = OLD_PAGES[url.pathname];
+  if (newPage) return Response.redirect(`${url.origin}${newPage}${url.search}`, 301);
 
   return env.ASSETS.fetch(request);
 }

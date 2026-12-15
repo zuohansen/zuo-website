@@ -2,7 +2,8 @@
 // build. The Worker checks the link, then serves the built page with its data in a JSON block. These tests check
 // the status codes, the headers and the data each page gets. Made-up data only.
 import { SELF, env } from "cloudflare:test";
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { fakeOutside } from "./helpers.js";
 
 const SITE = "https://prospecthorizon.properties";
 const CONFIRM_TOKEN = "testConfirmToken_0123456789abcdefXYZ";
@@ -115,7 +116,12 @@ describe("W1. /visits/confirm", () => {
     expect(pageData(html).business).toBe("</script><script>alert(1)</script>");
   });
 
+  afterEach(() => vi.restoreAllMocks());
+
   it("confirms a visit only when the button posts, and answers on the same page", async () => {
+    // The tests have a (made-up) Resend key since the portal (vitest.config.js), so the vendor's email goes to
+    // Resend; this answers for it.
+    const outside = fakeOutside();
     expect(await env.DB.prepare("SELECT count(*) AS n FROM visits").first("n")).toBe(0);
     const form = new FormData();
     form.set("t", CONFIRM_TOKEN);
@@ -137,6 +143,15 @@ describe("W1. /visits/confirm", () => {
     expect(html).toContain('history.replaceState(null, "", "/visits/confirm")');
     expect(await env.DB.prepare("SELECT start_utc FROM visits WHERE response_id = 1").first("start_utc"))
       .toBe("2030-01-16T16:00:00Z");
+    // One email, to the vendor, from Hansen, with the time, the note and the address.
+    expect(outside.emails).toHaveLength(1);
+    expect(outside.emails[0]).toMatchObject({
+      from: "Hansen at Prospect Horizon Properties <hansen@prospecthorizon.properties>",
+      to: ["pat@example.com"],
+      subject: "Visit confirmed: Roof leak diagnosis and repair, Wed, Jan 16, 11 AM–1 PM",
+    });
+    expect(outside.emails[0].text).toContain("Gate code is with the tenant.");
+    expect(outside.emails[0].text).toContain("Where: 1 Made Up St, Mableton, GA 30126");
 
     // The page now shows the confirmed time.
     const again = pageData(await (await SELF.fetch(`${SITE}/visits/confirm?t=${CONFIRM_TOKEN}`)).text());
@@ -205,5 +220,58 @@ describe("W2. /vendors/continue", () => {
     expectPrivatePage(second, html);
     expect(pageData(html).view).toBe("expired");
     expect(html).toContain('history.replaceState(null, "", "/vendors/continue")');
+  });
+});
+
+describe("W3. Old page addresses", () => {
+  const moved = [
+    ["/vendor-sign-in", "/vendors/sign-in"],
+    ["/vendor-sign-in.html", "/vendors/sign-in"],
+    ["/vendor-account", "/vendors/account"],
+    ["/vendor-account.html", "/vendors/account"],
+    ["/owners.html", "/owners"],
+    ["/tenants.html", "/tenants"],
+    ["/account-action.html", "/account/action"],
+  ];
+  for (const [from, to] of moved) {
+    it(`sends ${from} to ${to} for good (301), keeping the query string`, async () => {
+      const res = await SELF.fetch(`${SITE}${from}?utm_source=letter&x=1`, { redirect: "manual" });
+      expect(res.status).toBe(301);
+      expect(res.headers.get("Location")).toBe(`${SITE}${to}?utm_source=letter&x=1`);
+      const plain = await SELF.fetch(`${SITE}${from}`, { redirect: "manual" });
+      expect(plain.headers.get("Location")).toBe(`${SITE}${to}`);
+    });
+  }
+
+  it("leaves the new addresses alone", async () => {
+    for (const path of ["/vendors/sign-in", "/vendors/account"]) {
+      const res = await SELF.fetch(`${SITE}${path}`, { redirect: "manual" });
+      expect(res.status).toBe(200);
+    }
+  });
+});
+
+describe("W4. Caching", () => {
+  it("lets browsers keep the build's fingerprinted files in /assets/ for a year", async () => {
+    const home = await (await SELF.fetch(`${SITE}/`)).text();
+    const file = home.match(/\/assets\/[^"]+\.(?:js|css)/);
+    expect(file, "an /assets/ file linked from the home page").not.toBeNull();
+    const res = await SELF.fetch(`${SITE}${file[0]}`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=31536000, immutable");
+  });
+
+  it("doesn't mark a missing /assets/ file as kept for a year", async () => {
+    const res = await SELF.fetch(`${SITE}/assets/not-a-file-0000.js`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Cache-Control")).not.toBe("public, max-age=31536000, immutable");
+  });
+
+  it("leaves pages and other files as they were", async () => {
+    for (const path of ["/", "/vendors", "/favicon.svg"]) {
+      const res = await SELF.fetch(`${SITE}${path}`);
+      expect(res.status).toBe(200);
+      expect(res.headers.get("Cache-Control")).not.toContain("immutable");
+    }
   });
 });

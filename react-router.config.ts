@@ -5,5 +5,5 @@ import type { Config } from "@react-router/dev/config";
 export default {
   ssr: false,
   buildDirectory: process.env.BUILD_DIR || "build",
-  prerender: ["/", "/vendors", "/vendors/sign-in", "/vendors/account", "/vendors/continue", "/visits/confirm"],
+  prerender: ["/", "/vendors", "/vendors/sign-in", "/vendors/account", "/vendors/continue", "/visits/confirm", "/owners", "/tenants", "/account/action"],
 } satisfies Config;

@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
 import { Button as AriaButton, Link as AriaLink, type PressEvent } from "react-aria-components";
-import { openLogin, type LoginKind } from "../lib/login";
 import { BrandMark, BrandName } from "./Brand";
 import { LinkButton } from "./Button";
 import { trackCtaClick } from "./cta";
 import { wrapClass } from "./Wrap";
+import "./site-header.css";
 
 // Breakpoints match the old site.css "max-width" rules: max-[561px] is "560px wide or less", and so on.
 
@@ -29,8 +29,8 @@ export function SimpleHeader() {
 
 // ---------- The home page header ----------
 
-const topLink =
-  "top-link inline-flex min-h-[34px] cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border-[1.5px] border-solid border-night-ink/40 bg-night px-[14px] py-[6px] font-sans text-[0.92rem] leading-[1.2] font-semibold text-night-ink no-underline transition-[border-color,color] duration-150 ease-[ease] hover:border-lamp hover:text-lamp-hover motion-reduce:transition-none max-[421px]:gap-[5px] max-[421px]:px-[10px] max-[421px]:text-[0.86rem]";
+// The pills' look lives in site-header.css, on the plain `top-link` class.
+const topLink = "top-link";
 const topIcon = "flex-none text-lamp max-[351px]:hidden";
 
 const PersonIcon = () => (
@@ -63,10 +63,9 @@ const SECTIONS = [
 // Section links: muted, with an amber underline on the current section; in the phone menu, full-width rows.
 const navLink =
   "font-sans text-[0.97rem] leading-[1.2] font-medium text-night-muted no-underline px-[11px] py-[10px] hover:text-night-ink aria-[current=true]:text-night-ink aria-[current=true]:shadow-[inset_0_-2px_0_var(--lamp)] max-[1001px]:block max-[1001px]:border-b max-[1001px]:border-night-line max-[1001px]:px-[2px] max-[1001px]:py-[14px] max-[1001px]:text-left max-[1001px]:text-[1.05rem] max-[1001px]:aria-[current=true]:text-lamp max-[1001px]:aria-[current=true]:shadow-none";
-// The menu's extra rows (Tenant login, Owner login), shown on phones only. As in the old CSS, the Vendors row keeps
-// the section links' muted colour, and the two log-in rows are brighter and bolder.
-const navExtra =
-  "nav-extra hidden cursor-pointer border-0 bg-transparent px-[11px] py-[10px] font-sans text-[0.97rem] leading-[1.2] font-medium max-[1001px]:block max-[1001px]:border-b max-[1001px]:border-night-line max-[1001px]:px-[2px] max-[1001px]:py-[14px] max-[1001px]:text-left max-[1001px]:text-[1.05rem] max-[1001px]:font-semibold max-[1001px]:text-night-ink";
+// The menu's extra rows (Tenant login, Owner login, Vendors), shown on phones only. Like the old page since the
+// portal (2026-12-15), all three are links inside the menu, so they share the section links' look.
+const navExtra = `nav-extra ${navLink} hidden`;
 
 /** The home page header: the account bar (Tenant login, Owner login, Vendors), which scrolls away, then the sticky
  *  row with the brand, the section nav, "Get started" and, up to 1000px wide, the Menu button.
@@ -87,12 +86,6 @@ export function HomeHeader() {
     return () => io.disconnect();
   }, []);
 
-  // Tenant login and Owner login (in the bar or the menu) close the menu and open the log-in box.
-  const login = (kind: LoginKind) => (e: PressEvent) => {
-    setOpen(false);
-    openLogin(kind);
-    trackCtaClick(e.target);
-  };
   // Any link in the menu closes it.
   const navPress = (e: PressEvent, tracked = false) => {
     setOpen(false);
@@ -103,14 +96,15 @@ export function HomeHeader() {
     <header className={`${headerBox} with-top-bar top-[calc(env(safe-area-inset-top,0px)_-_var(--top-h))]`}>
       <nav className="top-bar border-b border-night-line bg-night-2" aria-label="Accounts and vendors">
         <div className={`wrap ${wrapClass} top-bar-inner flex min-h-[calc(var(--top-h)_-_1px)] items-center justify-end gap-[8px] max-[421px]:justify-center max-[421px]:gap-[6px]`}>
-          <AriaButton className={topLink} onPress={login("tenant")}>
+          {/* Plain links with exactly the old markup: the portal tests look for `<a class="top-link" href="/tenants">`. */}
+          <a className={topLink} href="/tenants" onClick={(e) => trackCtaClick(e.currentTarget)}>
             <PersonIcon />
             Tenant login
-          </AriaButton>
-          <AriaButton className={topLink} onPress={login("owner")}>
+          </a>
+          <a className={topLink} href="/owners" onClick={(e) => trackCtaClick(e.currentTarget)}>
             <HouseIcon />
             Owner login
-          </AriaButton>
+          </a>
           <AriaLink className={topLink} href="/vendors" onPress={(e) => trackCtaClick(e.target)}>
             <WrenchIcon />
             Vendors
@@ -138,13 +132,13 @@ export function HomeHeader() {
               {label}
             </AriaLink>
           ))}
-          <AriaButton className={navExtra} onPress={login("tenant")}>
+          <AriaLink className={navExtra} href="/tenants" onPress={(e) => navPress(e, true)}>
             Tenant login
-          </AriaButton>
-          <AriaButton className={navExtra} onPress={login("owner")}>
+          </AriaLink>
+          <AriaLink className={navExtra} href="/owners" onPress={(e) => navPress(e, true)}>
             Owner login
-          </AriaButton>
-          <AriaLink className={`nav-extra ${navLink} hidden`} href="/vendors" onPress={(e) => navPress(e, true)}>
+          </AriaLink>
+          <AriaLink className={navExtra} href="/vendors" onPress={(e) => navPress(e, true)}>
             Vendors
           </AriaLink>
         </nav>

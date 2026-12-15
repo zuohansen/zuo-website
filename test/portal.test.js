@@ -301,8 +301,14 @@ describe("Pages and Google's sign-in pass-through", () => {
   });
 
   it("the pages' Firebase project is the one the Worker checks passes against", async () => {
-    const script = await (await call("/portal-client.js")).text();
-    expect(script).toContain(`projectId: "${env.FIREBASE_PROJECT_ID}"`);
+    // The pages are React now: Firebase's web settings sit in one of the script files each page loads.
+    const projectId = new RegExp(`projectId:\\s*["'\`]${env.FIREBASE_PROJECT_ID}["'\`]`);
+    for (const page of ["/owners", "/tenants", "/account/action"]) {
+      const html = await (await call(page)).text();
+      const files = [...new Set(html.match(/\/assets\/[\w.-]+\.js/g) || [])];
+      const scripts = await Promise.all(files.map(async (file) => (await call(file)).text()));
+      expect(scripts.some((script) => projectId.test(script)), page).toBe(true);
+    }
     expect(env.FIREBASE_PROJECT_ID).toBe(PROJECT);
   });
 
