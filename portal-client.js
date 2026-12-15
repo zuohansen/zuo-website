@@ -92,8 +92,9 @@ function emailShape(v) {
     /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/.test(domain);
 }
 
+// The box's error line is the one of its aria-describedby IDs that ends in "-err" (a box can also point at a hint).
 function fieldError(input, message) {
-  const err = $(input.getAttribute("aria-describedby"));
+  const err = $((input.getAttribute("aria-describedby") || "").split(/\s+/).find((id) => id.endsWith("-err")));
   err.textContent = message;
   err.hidden = !message;
   if (message) input.setAttribute("aria-invalid", "true");

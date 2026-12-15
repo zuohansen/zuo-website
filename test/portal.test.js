@@ -300,6 +300,20 @@ describe("Pages and Google's sign-in pass-through", () => {
     expect(action).toContain('data-portal="action"');
   });
 
+  it("every box that shows an error points at exactly one error line on its page (found on staging 2026-12-15)", async () => {
+    for (const path of ["/owners", "/tenants", "/account/action"]) {
+      const html = await (await call(path)).text();
+      const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
+      for (const [, list] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
+        const parts = list.split(/\s+/);
+        expect(parts.filter((id) => id.endsWith("-err")), `${path}: ${list}`).toHaveLength(1);
+        for (const id of parts) expect(ids.has(id), `${path}: ${id} exists`).toBe(true);
+      }
+    }
+    const script = await (await call("/portal-client.js")).text();
+    expect(script).toContain('.find((id) => id.endsWith("-err"))');
+  });
+
   it("the pages' Firebase project is the one the Worker checks passes against", async () => {
     const script = await (await call("/portal-client.js")).text();
     expect(script).toContain(`projectId: "${env.FIREBASE_PROJECT_ID}"`);
