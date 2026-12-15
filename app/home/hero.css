@@ -1,0 +1,4 @@
+/* The hero's two slow loops, moved unchanged from site.css: the amber glow over the street brightening like dawn,
+   and the stars twinkling. The reduced-motion rule in app.css switches both off. */
+@keyframes dawn { to { opacity: 0.85; } }
+@keyframes twinkle { from { opacity: 0.12; } to { opacity: 0.85; } }

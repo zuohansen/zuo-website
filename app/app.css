@@ -1,0 +1,173 @@
+@import "tailwindcss";
+@plugin "tailwindcss-react-aria-components";
+
+/* The site's look: a street of small rentals at night, where a tenant's problem gets handled before morning.
+   Night navy for the header, hero, contact and footer; lit-window amber for every call to action; green and red
+   only for savings and the price guarantee. Every colour comes from the settings below (moved unchanged from
+   site.css). Dark mode follows the device; data-theme="light" or "dark" on <html> forces one (used by the
+   screenshot checks). */
+:root {
+  --night: #0c1828;
+  --night-2: #16283f;
+  --night-ink: #eef2f7;
+  --night-muted: #a9b6c8;
+  --night-line: rgba(238, 242, 247, 0.12);
+  --sky-top: #070f1a;
+  --sky-low: #1d3654;
+  --house: #050b14;
+  --window-off: #18273b;
+  --lamp: #f2a84b;
+  --lamp-hover: #f7bd6f;
+  --lamp-ink: #1d1406;
+  --phone-bg: #f5f7f9;
+  --phone-bar: #ffffff;
+  --phone-ink: #121a26;
+  --phone-muted: #667284;
+  --phone-line: #e0e5eb;
+  --phone-in: #e6ebf1;
+  --phone-out: #1c3557;
+  --phone-save: #1d7a51;
+  --paper: #f4f6f8;
+  --card: #ffffff;
+  --ink: #15202f;
+  --muted: #566274;
+  --line: #dce1e8;
+  --tint: #e9eef4;
+  --save: #1d7a51;
+  --save-wash: #dcefe5;
+  --over: #b33a29;
+  --over-wash: #f8e1dc;
+  --shadow: rgba(12, 24, 40, 0.2);
+  --serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --sans: "Public Sans", "Helvetica Neue", Arial, sans-serif;
+  --t0: 1.0625rem;
+  --t1: 1.25rem;
+  --t2: 1.6rem;
+  --t3: clamp(2rem, 3.8vw, 2.9rem);
+  --t4: clamp(2.6rem, 5.6vw, 4.4rem);
+  --header-h: 64px;
+  --top-h: 48px;
+  --max: 74rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0a121d;
+    --card: #111b29;
+    --ink: #e6ebf2;
+    --muted: #9ba7b8;
+    --line: #233147;
+    --tint: #0f1928;
+    --save: #6ccf9c;
+    --save-wash: #15302a;
+    --over: #f08e7d;
+    --over-wash: #3a211c;
+    --shadow: rgba(0, 0, 0, 0.55);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0a121d;
+  --card: #111b29;
+  --ink: #e6ebf2;
+  --muted: #9ba7b8;
+  --line: #233147;
+  --tint: #0f1928;
+  --save: #6ccf9c;
+  --save-wash: #15302a;
+  --over: #f08e7d;
+  --over-wash: #3a211c;
+  --shadow: rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
+}
+
+/* Only the site's own colours exist: Tailwind's built-in palette is switched off. */
+@theme {
+  --color-*: initial;
+}
+
+/* Tailwind names for the settings above, e.g. bg-night, text-lamp, border-line, font-serif, text-t3, max-w-site.
+   They point at the settings, so they switch with dark mode on their own. */
+@theme inline {
+  --color-night: var(--night);
+  --color-night-2: var(--night-2);
+  --color-night-ink: var(--night-ink);
+  --color-night-muted: var(--night-muted);
+  --color-night-line: var(--night-line);
+  --color-sky-top: var(--sky-top);
+  --color-sky-low: var(--sky-low);
+  --color-house: var(--house);
+  --color-window-off: var(--window-off);
+  --color-lamp: var(--lamp);
+  --color-lamp-hover: var(--lamp-hover);
+  --color-lamp-ink: var(--lamp-ink);
+  --color-phone-bg: var(--phone-bg);
+  --color-phone-bar: var(--phone-bar);
+  --color-phone-ink: var(--phone-ink);
+  --color-phone-muted: var(--phone-muted);
+  --color-phone-line: var(--phone-line);
+  --color-phone-in: var(--phone-in);
+  --color-phone-out: var(--phone-out);
+  --color-phone-save: var(--phone-save);
+  --color-paper: var(--paper);
+  --color-card: var(--card);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-tint: var(--tint);
+  --color-save: var(--save);
+  --color-save-wash: var(--save-wash);
+  --color-over: var(--over);
+  --color-over-wash: var(--over-wash);
+  --color-shadow: var(--shadow);
+  --font-serif: var(--serif);
+  --font-sans: var(--sans);
+  --text-t0: var(--t0);
+  --text-t1: var(--t1);
+  --text-t2: var(--t2);
+  --text-t3: var(--t3);
+  --text-t4: var(--t4);
+  --container-site: var(--max);
+}
+
+/* dark: for the rare style that isn't just a colour switch. */
+@custom-variant dark {
+  &:where([data-theme="dark"], [data-theme="dark"] *) { @slot; }
+  @media (prefers-color-scheme: dark) {
+    &:where(:root:not([data-theme="light"]) *) { @slot; }
+  }
+}
+
+@layer base {
+  :root { padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+  html { scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top, 0px) + 8px); }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
+  img { max-width: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: var(--t0);
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 40;
+    background: var(--night);
+  }
+  /* Links look as they did before Tailwind's reset: underlined, in the surrounding colour. */
+  a { color: inherit; text-decoration-line: underline; text-underline-offset: 3px; }
+  :focus-visible { outline: 2px solid var(--lamp); outline-offset: 3px; }
+  h1, h2, h3 { margin: 0; text-wrap: balance; }
+  h1, h2 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.015em; }
+  h1 { font-size: var(--t4); line-height: 1.04; }
+  h2 { font-size: var(--t3); line-height: 1.1; }
+  h3 { font-size: var(--t1); font-weight: 650; line-height: 1.3; }
+  p { margin: 0; text-wrap: pretty; }
+  /* Moved unchanged from site.css: no movement for people who ask their device for less. */
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+}

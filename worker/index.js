@@ -108,9 +108,9 @@ async function route(request, env, ctx) {
   }
 
   // Vendor accounts.
-  if (url.pathname === "/vendors/sign-in") return page(request, url, env, "/vendor-sign-in");
-  if (url.pathname === "/vendors/account") return page(request, url, env, "/vendor-account");
-  if (url.pathname === "/vendors/continue") return continuePage(url);
+  if (url.pathname === "/vendors/sign-in") return page(request, url, env, "/vendors/sign-in");
+  if (url.pathname === "/vendors/account") return page(request, url, env, "/vendors/account");
+  if (url.pathname === "/vendors/continue") return continuePage(url, env);
   const vendorApi = {
     "/api/vendor/sign-in": ["POST", () => vendorSignIn(request, env, ctx)],
     "/api/vendor/session": ["POST", () => vendorSession(request, env)],
@@ -137,7 +137,7 @@ async function route(request, env, ctx) {
   return env.ASSETS.fetch(request);
 }
 
-// Serves one of the site's files at a different address, such as /vendors/account for vendor-account.html.
+// Serves one of the built pages, answering only page visits (GET and HEAD).
 function page(request, url, env, path) {
   if (request.method !== "GET" && request.method !== "HEAD") return reply({ ok: false, error: "Use GET." }, 405);
   return env.ASSETS.fetch(new Request(new URL(path, url), request));
@@ -702,28 +702,36 @@ const firstName = (name) => String(name).trim().split(/\s+/)[0];
 const hourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 // GET /visits/confirm?t=... Hansen's private page: one of the vendor's times to pick, and a button. Nothing changes
-// until the button is pressed, so email apps that open links to check them can't confirm a visit.
+// until the button is pressed, so email apps that open links to check them can't confirm a visit. The link is
+// checked here first; the page itself is built ahead of time (app/routes/visit-confirm.tsx) and gets its data in
+// the HTML (see shellPage).
 async function visitConfirmPage(url, env) {
   const t = url.searchParams.get("t") || "";
   const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
-  if (!found) return miniPage("Link not valid", "This link isn't valid", "<p>It may have expired. Use the link in a newer vendor email.</p>", 404);
+  if (!found) return confirmView(url, env, "Link not valid", { view: "invalid" }, 404);
   const { answer, slots, visit, best } = found;
-  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const options = slots.map((sl, i) => {
-    const label = `${windowLabel(sl.start_utc, answer.timezone)}${best(sl) ? " (the tenants' preferred time)" : ""}`;
-    const checked = visit ? visit.start_utc === sl.start_utc : i === 0;
-    return `<label class="mini-choice"><input type="radio" name="start" value="${esc(sl.start_utc)}"${checked ? " checked" : ""}> ${esc(label)}</label>`;
-  }).join("");
-  const now = visit ? `<p>Confirmed now: <strong>${esc(windowLabel(visit.start_utc, answer.timezone))}</strong>. Pick another time to change it; ${esc(answer.contact_name)} gets a new email.</p>` : "";
-  return miniPage("Confirm a visit", `Confirm a visit with ${esc(answer.business_name)}`,
-    `<p>${esc(answer.title)}, ${esc(answer.city)}, ${esc(answer.state)}. Times are ${esc(zoneName(answer.timezone))}.</p>${now}
-     <form method="post" action="/api/visits/confirm"><input type="hidden" name="t" value="${t}">
-     <fieldset class="mini-choices"><legend>Pick the visit time</legend>${options}</fieldset>
-     <div class="field mini-note"><label for="comment">Note to ${esc(answer.contact_name)} (optional)</label>
-     <textarea id="comment" name="comment" rows="4" maxlength="${NOTE_MAX}"
-       placeholder="Added to the confirmation email, after the line that confirms the visit."></textarea></div>
-     <button class="btn btn-lamp" type="submit">Confirm and email ${esc(answer.contact_name)}</button></form>`);
+  return confirmView(url, env, "Confirm a visit", {
+    view: "pick",
+    t,
+    business: answer.business_name,
+    contact: answer.contact_name,
+    job: answer.title,
+    city: answer.city,
+    state: answer.state,
+    zone: zoneName(answer.timezone),
+    options: slots.map((sl) => ({
+      start: sl.start_utc,
+      label: `${windowLabel(sl.start_utc, answer.timezone)}${best(sl) ? " (the tenants' preferred time)" : ""}`,
+    })),
+    // The confirmed time is picked when there is one; otherwise the first time.
+    selected: (visit ? visit.start_utc : slots[0]?.start_utc) || "",
+    confirmed: visit ? windowLabel(visit.start_utc, answer.timezone) : "",
+    maxNote: NOTE_MAX,
+  });
 }
+
+// The /visits/confirm page with one of its views: the picker, or an answer to its button.
+const confirmView = (url, env, title, data, status) => shellPage(url, env, "/visits/confirm", title, data, status);
 
 // The answer behind a confirm link, its times, any confirmed visit, and a test for the tenants' preferred times.
 async function confirmTarget(env, t) {
@@ -745,7 +753,8 @@ async function confirmTarget(env, t) {
 // POST /api/visits/confirm: saves the visit, then emails the vendor the time, the address, the access notes and a
 // sign-in link that works until AFTER_VISIT_DAYS days after the visit.
 async function confirmVisit(request, env) {
-  if (!sameOrigin(request)) return miniPage("Wrong site", "Wrong site", "<p>Open the link from your email.</p>", 403);
+  const url = new URL(request.url);
+  if (!sameOrigin(request)) return confirmView(url, env, "Wrong site", { view: "wrong-site" }, 403);
   let form;
   try {
     form = await request.formData();
@@ -757,10 +766,10 @@ async function confirmVisit(request, env) {
   // Hansen's optional note to the vendor (2026-12-14), printed in the email as its own paragraph.
   const note = String(form.get("comment") || "").replace(/\r\n?/g, "\n").trim().slice(0, NOTE_MAX);
   const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
-  if (!found) return miniPage("Link not valid", "This link isn't valid", "<p>It may have expired. Use the link in a newer vendor email.</p>", 404);
+  if (!found) return confirmView(url, env, "Link not valid", { view: "invalid" }, 404);
   const { answer, slots } = found;
   const slot = slots.find((sl) => sl.start_utc === start);
-  if (!slot) return miniPage("Pick a time", "Pick one of the vendor's times", `<p><a href="/visits/confirm?t=${t}">Go back</a> and pick a time.</p>`, 400);
+  if (!slot) return confirmView(url, env, "Pick a time", { view: "pick-time", t }, 400);
 
   await env.DB.prepare(
     `INSERT INTO visits (response_id, job_id, start_utc, end_utc) VALUES (?, ?, ?, ?)
@@ -768,7 +777,7 @@ async function confirmVisit(request, env) {
        confirmed_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now')`
   ).bind(answer.id, answer.job_id, slot.start_utc, slot.end_utc).run();
 
-  const origin = new URL(request.url).origin;
+  const origin = url.origin;
   const vendorId = await vendorFor(env, answer);
   const lifetime = Math.max(Date.parse(slot.end_utc) - Date.now(), 0) + AFTER_VISIT_DAYS * 86400000;
   const link = await newSignInLink(env, origin, vendorId, lifetime, false);
@@ -805,12 +814,14 @@ async function confirmVisit(request, env) {
     subject: `${tag(env)}Visit confirmed: ${answer.title}, ${when}`,
     text: lines.join("\n"),
   });
-  const esc = (v) => String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const zone = zoneName(answer.timezone);
   return sent
-    ? miniPage("Visit confirmed", "Visit confirmed",
-      `<p>${esc(answer.business_name)}: ${esc(when)} (${esc(zoneName(answer.timezone))}).</p><p>We emailed ${esc(answer.contact_name)} the time, the address${note ? ", your note" : ""} and their link to upload the estimate after the visit.</p>`)
-    : miniPage("Email not sent", "Saved, but the email didn't go out",
-      `<p>The visit is saved: ${esc(when)}. Call or text ${esc(answer.contact_name)} at ${esc(answer.phone)}, or try again from the same link.</p>`, 502);
+    ? confirmView(url, env, "Visit confirmed", {
+      view: "done", business: answer.business_name, when, zone, contact: answer.contact_name, note: Boolean(note),
+    })
+    : confirmView(url, env, "Email not sent", {
+      view: "not-sent", when, contact: answer.contact_name, phone: answer.phone,
+    }, 502);
 }
 
 async function vendorFor(env, details) {
@@ -875,21 +886,20 @@ async function vendorSignIn(request, env, ctx) {
 }
 
 // GET /vendors/continue?t=... A small page with no analytics. Its button sends the link to /api/vendor/session.
-function continuePage(url) {
+// The page is built ahead of time (app/routes/vendor-continue.tsx) and gets the link in the HTML (see shellPage).
+function continuePage(url, env) {
   const t = url.searchParams.get("t") || "";
-  if (!/^[A-Za-z0-9_-]{20,100}$/.test(t)) {
-    return miniPage("Link not complete", "This link isn't complete",
-      `<p>Copy the whole link from the email, or <a href="/vendors/sign-in">get a new link</a>.</p>`, 400);
-  }
-  return miniPage("Continue to your vendor page", "Continue to your vendor page",
-    `<p>Press the button to sign in. You'll stay signed in on this device for ${SESSION_DAYS} days.</p>
-     <form method="post" action="/api/vendor/session"><input type="hidden" name="t" value="${t}">
-     <button class="btn btn-lamp" type="submit">Continue to your vendor page</button></form>`);
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(t)) return continueView(url, env, "Link not complete", { view: "incomplete" }, 400);
+  return continueView(url, env, "Continue to your vendor page", { view: "continue", t, days: SESSION_DAYS });
 }
+
+// The /vendors/continue page with one of its views: the button, or an answer to it.
+const continueView = (url, env, title, data, status) => shellPage(url, env, "/vendors/continue", title, data, status);
 
 // POST /api/vendor/session: uses the link up, starts a 30-day session, and opens the vendor page.
 async function vendorSession(request, env) {
-  if (!sameOrigin(request)) return miniPage("Wrong site", "Wrong site", "<p>Open the link from your email.</p>", 403);
+  const url = new URL(request.url);
+  if (!sameOrigin(request)) return continueView(url, env, "Wrong site", { view: "wrong-site" }, 403);
   let t = "";
   try {
     t = String((await request.formData()).get("t") || "");
@@ -903,8 +913,7 @@ async function vendorSession(request, env) {
      RETURNING vendor_id`
   ).bind(now, await sha256hex(t), now).first();
   if (!spent) {
-    return miniPage("Link expired", "This link has expired or was already used",
-      `<p><a href="/vendors/sign-in">Get a new link</a>. It takes a few seconds.</p>`, 400);
+    return continueView(url, env, "Link expired", { view: "expired" }, 400);
   }
   const session = randomToken();
   await env.DB.batch([
@@ -1177,24 +1186,38 @@ function textToHtml(text) {
   return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">${linked.replace(/\n/g, "<br>")}</div>`;
 }
 
-// A small page built here, with no analytics, for the sign-in link steps.
-function miniPage(title, heading, inner, status = 200) {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} · Prospect Horizon Properties</title>
-<meta name="robots" content="noindex, nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap">
-<link rel="stylesheet" href="/site.css">
-<style>.mini{min-height:100vh;display:grid;place-items:center;padding:24px}.mini .lead-form{width:min(460px,100%)}
-.mini h1{font-size:1.6rem}.mini-choices{display:grid;gap:8px;margin:0 0 16px;padding:0;border:0}
-.mini-choices legend{font-weight:650;margin-bottom:6px}.mini-note{margin:0 0 16px}.mini-choice{display:flex;gap:10px;align-items:center;padding:10px 12px;
-border:1px solid var(--line);border-radius:8px;cursor:pointer}.mini-brand{margin:0;font-family:var(--serif);font-weight:650;color:var(--lamp)}.mini a{color:inherit}.mini .btn{justify-self:start}</style></head>
-<body><main class="contact mini"><div class="lead-form"><p class="mini-brand">Prospect Horizon Properties</p><h1>${heading}</h1>${inner}</div></main></body></html>`;
-  return new Response(html, {
-    status,
+// Serves a page built ahead of time (a "shell", from app/routes/) with the data it shows, for the sign-in link and
+// visit confirmation steps. These pages load no analytics. The data goes into the HTML as a JSON block that the page
+// reads (app/worker-pages/page-data.ts), so the link's code travels only in this one answer, as it did when the
+// Worker wrote the whole page. "<" is escaped, so no value can close the script tag. The title is set here too, so
+// it is right before the page's script runs.
+async function shellPage(url, env, path, title, data, status = 200) {
+  const headers = {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control": "no-store",
     // "origin" sends only the site's address onward, never the link's code. ("no-referrer" would make Chrome send
     // "null" as the Origin of the Continue button's post, which the same-site check refuses.)
-    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "Referrer-Policy": "origin" },
-  });
+    "Referrer-Policy": "origin",
+  };
+  const shell = await env.ASSETS.fetch(new Request(new URL(path, url)));
+  if (!shell.ok) {
+    console.error("Page shell missing", path, shell.status);
+    return new Response(`${title} · Prospect Horizon Properties`, { status: status === 200 ? 500 : status, headers });
+  }
+  const json = JSON.stringify({ title, ...data }).replace(/</g, "\\u003c");
+  // The answer to a button's post (at /api/...) shows the page's address, before the page's router starts, so the
+  // router finds the page. It also means reloading shows the page again instead of sending the post twice.
+  const moveTo = url.pathname === path ? "" : `<script>history.replaceState(null, "", ${JSON.stringify(path)});</script>`;
+  const page = new HTMLRewriter()
+    .on("title", { element(el) { el.setInnerContent(`${title} · Prospect Horizon Properties`); } })
+    .on("head", {
+      element(el) {
+        el.prepend(moveTo, { html: true });
+        el.append(`<script type="application/json" id="page-data">${json}</script>`, { html: true });
+      },
+    })
+    .transform(shell);
+  return new Response(page.body, { status, headers });
 }
 
 const tag = (env) => (env.ENVIRONMENT === "staging" ? "[STAGING] " : "");
