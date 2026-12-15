@@ -573,19 +573,38 @@ legend { padding: 0; margin-bottom: 8px; font-weight: 650; font-size: 1rem; }
 .footer-inner .fine { grid-column: 1 / -1; font-size: 0.82rem; }
 @media (max-width: 720px) { .footer-inner { grid-template-columns: minmax(0, 1fr); } .footer-nav { justify-self: start; } }
 
-/* Owner login panel */
-.login-dialog { width: min(440px, calc(100% - 32px)); padding: 0; border: 0; border-radius: 16px; background: var(--card); color: var(--ink); box-shadow: 0 40px 80px -30px rgba(0, 0, 0, 0.6); }
-.login-dialog::backdrop { background: rgba(6, 12, 20, 0.6); }
-.login-inner { display: grid; gap: 16px; padding: 28px; }
-.login-head { display: flex; justify-content: space-between; align-items: start; gap: 16px; }
-.login-inner h2 { font-size: 1.5rem; }
-.login-inner > p { color: var(--muted); }
-.login-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px 0 0; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--muted); cursor: pointer; }
-.login-close:hover { color: var(--ink); background: var(--tint); }
-.login-form { display: grid; gap: 14px; }
-.login-form .btn { width: 100%; }
-.login-form .form-status { min-height: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }
 }
+
+/* Tenant portal (/owners, /tenants, /account/action; board card #6, 2026-12-14): our own sign-in screens, in the
+   night contact layout, and the signed-in page on paper. */
+.portal { min-height: calc(100vh - var(--header-h)); }
+.portal h1 { font-size: var(--t3); line-height: 1.1; }
+.portal .contact-copy a { color: var(--lamp); }
+.portal .lead-form h2 { font-size: var(--t2); }
+.portal .lead-form:focus { outline: none; }
+.portal .lead-form a:not(.btn) { color: inherit; }
+.portal-form { display: grid; gap: 16px; }
+.lead-form .btn-wide { justify-self: stretch; width: 100%; }
+.or-line { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 0.9rem; }
+.or-line::before, .or-line::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+.btn-google { gap: 10px; background: var(--card); color: var(--ink); border-color: var(--line); }
+.btn-google:hover { border-color: var(--ink); }
+.btn-google svg { flex: none; }
+.btn:disabled { opacity: 0.6; cursor: progress; }
+.password-box { display: flex; gap: 8px; }
+.password-box input { flex: 1; min-width: 0; }
+.password-box .btn { flex: none; min-height: 46px; }
+.hint { font-size: 0.88rem; color: var(--muted); }
+.form-status[data-state="info"] { color: var(--muted); }
+.portal-home { min-height: calc(100vh - var(--header-h)); padding-block: clamp(40px, 6vw, 72px); background: var(--paper); color: var(--ink); }
+.portal-home .wrap { display: grid; gap: 28px; }
+.portal-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 16px; }
+.portal-bar h1 { font-size: var(--t3); line-height: 1.1; }
+.portal-bar p { color: var(--muted); margin-top: 6px; overflow-wrap: anywhere; }
+.portal-empty { display: grid; gap: 10px; padding: clamp(20px, 3vw, 32px); background: var(--card); border: 1px dashed var(--line); border-radius: 14px; }
+.portal-empty h2 { font-size: var(--t2); }
+.portal-empty p { color: var(--muted); }
+.portal-empty a { color: var(--ink); }
