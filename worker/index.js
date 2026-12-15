@@ -17,6 +17,7 @@
 //   RESEND_API_KEY  the key for Resend, which emails vendors (a secret). Without it, vendor emails go to the log.
 //   GCAL_SA_KEY     optional: the JSON key of a Google service account, for calendar holds (a secret)
 //   GCAL_ID         optional: the ID of the "Prospect Horizon site visits" calendar shared with that account
+//   FIREBASE_SA_KEY the JSON key of the Firebase sign-in service account, for the tenant portal (a secret; see portal.js)
 // Bindings, set in wrangler.jsonc:
 //   DB          the database that keeps the leads, the jobs, the vendors and their answers
 //   LEAD_EMAIL  Cloudflare's email sender, which only sends to addresses confirmed in Email Routing
@@ -24,6 +25,11 @@
 //   ASSETS      the site's files
 
 import { EmailMessage } from "cloudflare:email";
+import {
+  ACCOUNTS_FROM, ACCOUNT_SIGNATURE, sameOrigin, guard, emailShape, hourAgo, tag, randomToken, sha256hex, sendEmail,
+  googleToken, base64, reply,
+} from "./lib.js";
+import { portalRoute } from "./portal.js";
 
 // Emails go out from the site's own domain, which has Cloudflare Email Routing turned on.
 const FROM = "leads@prospecthorizon.properties";
@@ -72,8 +78,9 @@ export default {
   async fetch(request, env, ctx) {
     const response = await route(request, env, ctx);
     const path = new URL(request.url).pathname;
-    // Staging, the vendors pages, the data addresses and the estimate files must never show up in search results.
-    if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|vendor-|api\/|estimates\/|visits\/)/.test(path)) return response;
+    // Staging, the vendors and portal pages, the data addresses and the estimate files must never show up in search
+    // results.
+    if (env.ENVIRONMENT !== "staging" && !/^\/(vendors|vendor-|api\/|estimates\/|visits\/|owners|tenants|account|__\/)/.test(path)) return response;
     const marked = new Response(response.body, response);
     marked.headers.set("X-Robots-Tag", "noindex, nofollow");
     return marked;
@@ -106,6 +113,10 @@ async function route(request, env, ctx) {
     if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
     return vendorTimes(request, env, ctx);
   }
+
+  // The tenant portal: /owners, /tenants, /account/action and /api/portal/ (portal.js).
+  const portal = portalRoute(request, url, env, ctx);
+  if (portal) return portal;
 
   // Vendor accounts.
   if (url.pathname === "/vendors/sign-in") return page(request, url, env, "/vendors/sign-in");
@@ -162,36 +173,7 @@ async function relay(request, url) {
   });
 }
 
-// Checks both forms share. Gives back { stop } with the answer to send right away, or { body } to carry on.
-// Only accept requests sent from this site. A browser can send "null" as the origin, which is no web address.
-function sameOrigin(request) {
-  const origin = request.headers.get("Origin");
-  if (!origin) return true;
-  try {
-    return new URL(origin).host === new URL(request.url).host;
-  } catch {
-    return false;
-  }
-}
 
-async function guard(request) {
-  if (!sameOrigin(request)) return { stop: reply({ ok: false, error: "Wrong site." }, 403) };
-
-  let body;
-  try {
-    body = await request.json();
-  } catch {
-    return { stop: reply({ ok: false, error: "Send the form as JSON." }, 400) };
-  }
-
-  // Spam check: people never see the "company_website" box, so only bots fill it in. Bots also tend to
-  // submit within a second or two of the page loading. Either way, answer as if it worked and save nothing.
-  const elapsed = Number(body.elapsed_ms);
-  if (String(body.company_website || "").trim() || !(elapsed >= 3000)) {
-    return { stop: reply({ ok: true }) };
-  }
-  return { body };
-}
 
 async function contact(request, env, ctx) {
   const { stop, body } = await guard(request);
@@ -431,7 +413,7 @@ function calendarLink(job, vendor, w, address) {
 // A Google service account signs in with its key; it can't invite people, so the holds have no guests.
 async function holdOnCalendar(env, id, job, vendor, picked) {
   try {
-    const token = await googleToken(env);
+    const token = await googleToken(env.GCAL_SA_KEY, "https://www.googleapis.com/auth/calendar.events");
     const calendar = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(env.GCAL_ID)}/events`;
     for (const w of picked.slice(0, HOLD_CAP)) {
       const res = await fetch(calendar, {
@@ -462,37 +444,6 @@ async function holdOnCalendar(env, id, job, vendor, picked) {
 }
 
 // Trades the service account's key for a one-hour Google access token (a signed JWT, RS256).
-async function googleToken(env) {
-  const key = JSON.parse(env.GCAL_SA_KEY);
-  const now = Math.floor(Date.now() / 1000);
-  const head = b64url(base64(JSON.stringify({ alg: "RS256", typ: "JWT" })));
-  const claims = b64url(base64(JSON.stringify({
-    iss: key.client_email,
-    scope: "https://www.googleapis.com/auth/calendar.events",
-    aud: "https://oauth2.googleapis.com/token",
-    iat: now,
-    exp: now + 3600,
-  })));
-  const der = Uint8Array.from(atob(key.private_key.replace(/-----[^-]+-----|\s/g, "")), (c) => c.charCodeAt(0));
-  const signer = await crypto.subtle.importKey(
-    "pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]
-  );
-  const signature = new Uint8Array(
-    await crypto.subtle.sign("RSASSA-PKCS1-v1_5", signer, new TextEncoder().encode(`${head}.${claims}`))
-  );
-  let bin = "";
-  for (const byte of signature) bin += String.fromCharCode(byte);
-  const res = await fetch("https://oauth2.googleapis.com/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
-      assertion: `${head}.${claims}.${b64url(btoa(bin))}`,
-    }),
-  });
-  if (!res.ok) throw new Error(`Google token ${res.status}`);
-  return (await res.json()).access_token;
-}
 
 // The job's arrival windows from fromDay to toDay days after today, in the job's time zone, every day of the week
 // (Sundays too, Hansen, 2026-12-11).
@@ -578,18 +529,6 @@ function sameKey(given, stored) {
   return diff === 0;
 }
 
-// An email address with a sensible shape: name@domain.tld, with no spaces, no doubled dots and a real-looking
-// ending. vendors.html runs the same check in the browser.
-function emailShape(v) {
-  if (v.length > 254) return false;
-  const at = v.lastIndexOf("@");
-  if (at < 1) return false;
-  const local = v.slice(0, at);
-  const domain = v.slice(at + 1);
-  if (local.length > 64 || /^\.|\.$|\.\./.test(local)) return false;
-  return /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+$/.test(local) &&
-    /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,24}$/.test(domain);
-}
 
 // Area codes in the North American numbering plan that belong to countries other than the U.S. and Canada:
 // the Caribbean and Bermuda (general knowledge). U.S. territories such as Puerto Rico and Guam stay allowed.
@@ -653,6 +592,8 @@ async function mailDomainOk(domain) {
 
 // Emails to vendors come from Hansen (his words, 2026-12-11), and replies go to the same address.
 const VENDOR_FROM = "Hansen at Prospect Horizon Properties <hansen@prospecthorizon.properties>";
+// Emails a vendor: from hansen@ unless the message names another sender (sign-in links come from accounts@).
+const sendVendorEmail = (env, message) => sendEmail(env, { from: VENDOR_FROM, ...message });
 const SESSION_COOKIE = "ph_vendor";
 const SESSION_DAYS = 30;
 const AFTER_VISIT_DAYS = 7; // the link in the visit confirmation works until this many days after the visit
@@ -699,7 +640,6 @@ async function welcomeVendor(env, job, vendor, picked) {
 // Emails say "Text" for the business line, which an AI agent watches (Hansen, 2026-12-14). The site says "Text or call", with a text-message link (Hansen, 2026-12-14).
 const SIGNATURE = ["Hansen", "Prospect Horizon Properties", "Text (470) 470-4669"];
 const firstName = (name) => String(name).trim().split(/\s+/)[0];
-const hourAgo = () => new Date(Date.now() - 3600000).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 // GET /visits/confirm?t=... Hansen's private page: one of the vendor's times to pick, and a button. Nothing changes
 // until the button is pressed, so email apps that open links to check them can't confirm a visit. The link is
@@ -864,6 +804,7 @@ async function vendorSignIn(request, env, ctx) {
         const link = await newSignInLink(env, origin, found.id, SIGN_IN_LINK_MINUTES * 60000);
         if (!link) return;
         await sendVendorEmail(env, {
+          from: ACCOUNTS_FROM,
           to: email,
           subject: `${tag(env)}Your Prospect Horizon Properties sign-in link`,
           text: [
@@ -874,7 +815,7 @@ async function vendorSignIn(request, env, ctx) {
             "",
             `It works once, for ${SIGN_IN_LINK_MINUTES} minutes. If you didn't ask for it, you can ignore this email.`,
             "",
-            ...SIGNATURE,
+            ...ACCOUNT_SIGNATURE,
           ].join("\n"),
         });
       } catch (err) {
@@ -1164,27 +1105,7 @@ async function vendorSignOut(request, env) {
   });
 }
 
-// Emails a vendor through Resend. Without the key (local tests), the email is written to the log instead.
-async function sendVendorEmail(env, { to, subject, text }) {
-  if (!env.RESEND_API_KEY) {
-    console.log("VENDOR EMAIL (not sent: no RESEND_API_KEY)\n" + JSON.stringify({ to, subject, text }));
-    return true;
-  }
-  const res = await fetch("https://api.resend.com/emails", {
-    method: "POST",
-    headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ from: VENDOR_FROM, to: [to], subject, text, html: textToHtml(text) }),
-  });
-  if (!res.ok) console.error("Resend refused the email", res.status, (await res.text()).slice(0, 300));
-  return res.ok;
-}
 
-// The plain-text email as simple HTML: escaped, with line breaks kept and web addresses made clickable.
-function textToHtml(text) {
-  const safe = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  const linked = safe.replace(/https:\/\/[^\s<]+/g, (u) => `<a href="${u}">${u}</a>`);
-  return `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5">${linked.replace(/\n/g, "<br>")}</div>`;
-}
 
 // Serves a page built ahead of time (a "shell", from app/routes/) with the data it shows, for the sign-in link and
 // visit confirmation steps. These pages load no analytics. The data goes into the HTML as a JSON block that the page
@@ -1220,20 +1141,8 @@ async function shellPage(url, env, path, title, data, status = 200) {
   return new Response(page.body, { status, headers });
 }
 
-const tag = (env) => (env.ENVIRONMENT === "staging" ? "[STAGING] " : "");
 
-function randomToken() {
-  const bytes = new Uint8Array(32);
-  crypto.getRandomValues(bytes);
-  let bin = "";
-  for (const b of bytes) bin += String.fromCharCode(b);
-  return b64url(btoa(bin));
-}
 
-async function sha256hex(s) {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
-  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
-}
 
 // ---------- Shared helpers ----------
 
@@ -1259,18 +1168,6 @@ function encodeHeader(s) {
   return /^[\x20-\x7e]*$/.test(clean) ? clean : `=?UTF-8?B?${base64(clean)}?=`;
 }
 
-function base64(s) {
-  let bin = "";
-  for (const byte of new TextEncoder().encode(s)) bin += String.fromCharCode(byte);
-  return btoa(bin);
-}
 
-const b64url = (b64) => b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const pad = (n) => String(n).padStart(2, "0");
 
-function reply(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
-  });
-}

@@ -138,3 +138,49 @@ CREATE TABLE IF NOT EXISTS visits (
   end_utc      TEXT    NOT NULL,
   confirmed_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
+
+-- Tenant portal, milestone 1 (board card #6, 2026-12-14). People sign in with Firebase Authentication on our own
+-- pages; the Worker checks Firebase's signed pass and keeps its own session. Sessions and emailed links keep only
+-- the SHA-256 hash of their random value.
+
+-- Landlords, added by hand by email in lower case. There's no public owner sign-up:
+--   npx wrangler d1 execute zuo-leads-staging --remote --command "INSERT INTO owners (email, first_name) VALUES ('<email>', '<first name>')"
+CREATE TABLE IF NOT EXISTS owners (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  email      TEXT    NOT NULL UNIQUE,
+  first_name TEXT    NOT NULL DEFAULT '',
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
+-- One row per Firebase user who has signed in. owner_id is set once the user's email is shown to be a seeded owner's.
+CREATE TABLE IF NOT EXISTS accounts (
+  id              INTEGER PRIMARY KEY AUTOINCREMENT,
+  firebase_uid    TEXT    NOT NULL UNIQUE,
+  email           TEXT    NOT NULL,
+  owner_id        INTEGER REFERENCES owners(id),
+  created_at      TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  last_sign_in_at TEXT
+);
+CREATE INDEX IF NOT EXISTS accounts_email ON accounts (email);
+
+CREATE TABLE IF NOT EXISTS portal_sessions (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id INTEGER NOT NULL REFERENCES accounts(id),
+  token_hash TEXT    NOT NULL UNIQUE,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  expires_at TEXT    NOT NULL
+);
+CREATE INDEX IF NOT EXISTS portal_sessions_account ON portal_sessions (account_id, created_at);
+
+-- Links we email. purpose 'password' is "set your password"; invites come in milestone 2. Using a link shows the
+-- person reads that inbox.
+CREATE TABLE IF NOT EXISTS portal_links (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  purpose    TEXT    NOT NULL,
+  email      TEXT    NOT NULL,
+  token_hash TEXT    NOT NULL UNIQUE,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  expires_at TEXT    NOT NULL,
+  used_at    TEXT
+);
+CREATE INDEX IF NOT EXISTS portal_links_email ON portal_links (email, purpose, created_at);

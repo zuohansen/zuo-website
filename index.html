@@ -16,7 +16,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     person_profiles: "identified_only",
     capture_pageview: true,
     capture_pageleave: true,
-    session_recording: { maskAllInputs: true, blockSelector: ".lead-form, .login-form" },
+    session_recording: { maskAllInputs: true, blockSelector: ".lead-form" },
   });
   // Tags every event, so staging visits can be filtered out of the real numbers.
   posthog.register({ environment: /^stag\./.test(location.hostname) ? "staging" : "production" });
@@ -33,8 +33,8 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
 <header class="site-header with-top-bar">
   <nav class="top-bar" aria-label="Accounts and vendors">
     <div class="wrap top-bar-inner">
-      <button type="button" class="top-link" data-login="tenant"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Tenant login</button>
-      <button type="button" class="top-link" data-login="owner"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Owner login</button>
+      <a class="top-link" href="/tenants"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Tenant login</a>
+      <a class="top-link" href="/owners"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-5h4v5"/></svg>Owner login</a>
       <a class="top-link" href="/vendors"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3.6 17.4a1.7 1.7 0 0 0 2.4 2.4l5.9-5.9a4 4 0 0 0 5.2-5.2l-2.5 2.5-2.4-.6-.6-2.4z"/></svg>Vendors</a>
     </div>
   </nav>
@@ -49,8 +49,8 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
       <a href="#how">How it works</a>
       <a href="#pricing">Pricing</a>
       <a href="#about">About</a>
-      <button type="button" class="nav-extra" data-login="tenant">Tenant login</button>
-      <button type="button" class="nav-extra" data-login="owner">Owner login</button>
+      <a class="nav-extra" href="/tenants">Tenant login</a>
+      <a class="nav-extra" href="/owners">Owner login</a>
       <a class="nav-extra" href="/vendors">Vendors</a>
     </nav>
     <div class="header-actions">
@@ -518,33 +518,6 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
   </div>
 </footer>
 
-<dialog class="login-dialog" id="login" aria-labelledby="login-title">
-  <div class="login-inner">
-    <div class="login-head">
-      <h2 id="login-title">Log in to your owner account</h2>
-      <button type="button" class="login-close" id="login-close" aria-label="Close">
-        <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-      </button>
-    </div>
-    <form class="login-form" id="login-form" novalidate aria-labelledby="login-title">
-      <div class="field">
-        <label for="l-email">Email</label>
-        <input id="l-email" name="username" type="email" autocomplete="username" autofocus required data-msg="Enter your email address." data-check="email" aria-describedby="l-email-err">
-        <p class="err" id="l-email-err" hidden></p>
-      </div>
-      <div class="field">
-        <label for="l-pass">Password</label>
-        <input id="l-pass" name="password" type="password" autocomplete="current-password" required data-msg="Enter your password." aria-describedby="l-pass-err">
-        <p class="err" id="l-pass-err" hidden></p>
-      </div>
-      <button class="btn btn-lamp" type="submit">Log in</button>
-      <p class="form-status" id="login-status" role="status" aria-live="polite"></p>
-    </form>
-    <p id="login-owner-note">New to Prospect Horizon Properties? <a href="#contact" id="login-cta">Tell us about your property</a>.</p>
-    <p id="login-tenant-note" hidden>Questions? Text or call <a href="sms:+14704704669">(470) 470-4669</a>.</p>
-  </div>
-</dialog>
-
 <script>
 (() => {
   "use strict";
@@ -667,7 +640,7 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     }, 2800);
   }
 
-  /* ---------- Menu, login panel, and the current section in the menu ---------- */
+  /* ---------- Menu, and the current section in the menu ---------- */
   const nav = $("main-nav");
   const menuBtn = $("menu-btn");
   const closeMenu = () => { nav.classList.remove("open"); menuBtn.setAttribute("aria-expanded", "false"); };
@@ -676,26 +649,6 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     menuBtn.setAttribute("aria-expanded", String(open));
   });
   nav.addEventListener("click", (e) => { if (e.target.closest("a")) closeMenu(); });
-
-  const dialog = $("login");
-  const closeLogin = () => {
-    if (typeof dialog.close === "function") dialog.close();
-    else dialog.removeAttribute("open");
-  };
-  // Tenant login and Owner login open the same box, worded for each.
-  let loginAs = "owner";
-  document.querySelectorAll("[data-login]").forEach((b) => b.addEventListener("click", () => {
-    closeMenu();
-    loginAs = b.dataset.login === "tenant" ? "tenant" : "owner";
-    $("login-title").textContent = `Log in to your ${loginAs} account`;
-    $("login-owner-note").hidden = loginAs !== "owner";
-    $("login-tenant-note").hidden = loginAs !== "tenant";
-    $("login-status").textContent = "";
-    if (typeof dialog.showModal === "function") dialog.showModal();
-    else dialog.setAttribute("open", "");
-  }));
-  $("login-cta").addEventListener("click", closeLogin);
-  $("login-close").addEventListener("click", closeLogin);
 
   const links = Array.from(nav.querySelectorAll('a[href^="#"]'));
   if ("IntersectionObserver" in window) {
@@ -877,30 +830,6 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
     });
   });
 
-  /* ---------- Owner and tenant log-in: checks the fields, then sends and keeps nothing ---------- */
-  const loginFields = [$("l-email"), $("l-pass")];
-  loginFields.forEach((el) => {
-    el.addEventListener("blur", () => {
-      if (el.value.trim() || el.hasAttribute("aria-invalid")) validate(el);
-    });
-  });
-  $("login-form").addEventListener("submit", (event) => {
-    event.preventDefault();
-    const status = $("login-status");
-    let firstBad = null;
-    loginFields.forEach((el) => {
-      if (!validate(el) && !firstBad) firstBad = el;
-    });
-    if (firstBad) {
-      status.textContent = "";
-      firstBad.focus();
-      return;
-    }
-    $("l-pass").value = "";
-    status.textContent = `${loginAs === "tenant" ? "Tenant" : "Owner"} accounts aren't open yet, so we can't log you in. Nothing you typed was sent or saved.`;
-    track("login_tried", { account: loginAs });
-  });
-
   /* ---------- Analytics: how visitors move through the page ---------- */
   // Each section counts as reached once its top passes 60% of the way down the screen.
   if ("IntersectionObserver" in window) {
@@ -913,9 +842,9 @@ if (/(^|\.)prospecthorizon\.properties$/.test(location.hostname)) {
   }
   // Buttons and calls to action, with where on the page they were.
   document.addEventListener("click", (event) => {
-    const el = event.target.closest('a.btn, button.btn, [data-login], a[href="/vendors"]');
+    const el = event.target.closest('a.btn, button.btn, a[href="/vendors"], a[href="/tenants"], a[href="/owners"]');
     if (!el) return;
-    const place = el.closest("section[id], header, footer, dialog");
+    const place = el.closest("section[id], header, footer");
     track("cta_clicked", {
       label: el.textContent.replace(/\s+/g, " ").trim().slice(0, 60),
       place: place ? place.id || place.tagName.toLowerCase() : "page",

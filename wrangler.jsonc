@@ -29,7 +29,7 @@
     { "pattern": "zuopropertymanagement.com", "custom_domain": true },
     { "pattern": "www.zuopropertymanagement.com", "custom_domain": true }
   ],
-  "vars": { "ENVIRONMENT": "production" },
+  "vars": { "ENVIRONMENT": "production", "FIREBASE_PROJECT_ID": "prospect-horizon" },
   "d1_databases": [
     {
       "binding": "DB",
@@ -58,7 +58,7 @@
         { "pattern": "stag.prospecthorizon.properties", "custom_domain": true },
         { "pattern": "stag.zuopropertymanagement.com", "custom_domain": true }
       ],
-      "vars": { "ENVIRONMENT": "staging" },
+      "vars": { "ENVIRONMENT": "staging", "FIREBASE_PROJECT_ID": "prospect-horizon" },
       "d1_databases": [
         {
           "binding": "DB",
