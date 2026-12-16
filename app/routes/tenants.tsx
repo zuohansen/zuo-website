@@ -3,6 +3,7 @@
 import { Link as AriaLink } from "react-aria-components";
 import type { Route } from "./+types/tenants";
 import type { PageHandle } from "../root";
+import { TenantDashboard } from "../portal/TenantDashboard";
 import { SignInPage, type SignInWords } from "../portal/SignInPage";
 import { PORTAL_ANALYTICS, phoneLinkClass } from "../portal/shared";
 
@@ -33,6 +34,7 @@ const WORDS: SignInWords = {
   greeting: "Your rent",
   emptyTitle: "Your rent and lease will show here",
   emptyText: "Your landlord is setting up your lease. You'll see the rent due here.",
+  dashboard: <TenantDashboard />,
 };
 
 export default function Tenants() {

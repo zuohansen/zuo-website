@@ -33,7 +33,12 @@ const SESSIONS_PER_HOUR = 20; // new sessions per account
 
 // The React pages, built ahead of time to build/client/<address>/index.html (react-router.config.ts). The asset
 // request carries no query string, so the link's one-time code never reaches the file lookup.
-const PAGES = { "/owners": "/owners", "/tenants": "/tenants", "/account/action": "/account/action" };
+const PAGES = {
+  "/owners": "/owners",
+  "/tenants": "/tenants",
+  "/tenants/invite": "/tenants/invite",
+  "/account/action": "/account/action",
+};
 
 // The answer for a portal address, or null when the address isn't the portal's.
 export function portalRoute(request, url, env, ctx) {

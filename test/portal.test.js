@@ -305,8 +305,18 @@ describe("Pages and Google's sign-in pass-through", () => {
     expect(action).toContain('data-portal="action"');
   });
 
+  it("serves the tenant invite page with no analytics, hidden from search engines (milestone 2)", async () => {
+    const res = await call("/tenants/invite?t=abc");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("X-Robots-Tag")).toBe("noindex, nofollow");
+    const html = await res.text();
+    expect(html).toContain('data-portal="invite"');
+    expect(html).not.toContain("posthog");
+    expect((await call("/tenants/invite", { method: "POST", body: {} })).status).toBe(405);
+  });
+
   it("every box's description links point at elements on its page (the 2026-12-15 Save password bug)", async () => {
-    for (const path of ["/owners", "/tenants", "/account/action"]) {
+    for (const path of ["/owners", "/tenants", "/tenants/invite", "/account/action"]) {
       const html = await (await call(path)).text();
       const ids = new Set([...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
       for (const [, list] of html.matchAll(/aria-describedby="([^"]+)"/g)) {
@@ -321,7 +331,7 @@ describe("Pages and Google's sign-in pass-through", () => {
   it("the pages' Firebase project is the one the Worker checks passes against", async () => {
     // The pages are React now: Firebase's web settings sit in one of the script files each page loads.
     const projectId = new RegExp(`projectId:\\s*["'\`]${env.FIREBASE_PROJECT_ID}["'\`]`);
-    for (const page of ["/owners", "/tenants", "/account/action"]) {
+    for (const page of ["/owners", "/tenants", "/tenants/invite", "/account/action"]) {
       const html = await (await call(page)).text();
       const files = [...new Set(html.match(/\/assets\/[\w.-]+\.js/g) || [])];
       const scripts = await Promise.all(files.map(async (file) => (await call(file)).text()));

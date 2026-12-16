@@ -32,6 +32,9 @@ export type SignInWords = {
   greeting: string;
   emptyTitle: string;
   emptyText: string;
+  /** The signed-in home's content (milestone 2: the owner's leases, the tenant's lease). Shown only once signed in,
+   *  so it loads its data only then. Without it, the "will show here" card shows. */
+  dashboard?: ReactNode;
 };
 
 type View = "loading" | "signin" | "reset" | "reset-done" | "home";
@@ -43,7 +46,7 @@ const stayHere = (event: MouseEvent<HTMLElement>) => {
   if ((event.target as Element).closest("a")) event.preventDefault();
 };
 
-const GoogleLogo = () => (
+export const GoogleLogo = () => (
   <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true" className="flex-none">
     <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z" />
     <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z" />
@@ -263,7 +266,8 @@ export function SignInPage({ words }: { words: SignInWords }) {
             Sign out
           </Button>
         </div>
-        <Card kind="empty" className="portal-empty [&_a]:text-ink" title={words.emptyTitle}>
+        {view === "home" && words.dashboard ? words.dashboard : null}
+        <Card kind="empty" className="portal-empty [&_a]:text-ink" title={words.emptyTitle} hidden={!!words.dashboard}>
           <p>{words.emptyText}</p>
           <p>
             Questions? Text or call{" "}

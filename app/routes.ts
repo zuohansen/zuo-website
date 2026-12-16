@@ -9,6 +9,7 @@ export default [
   route("visits/confirm", "routes/visit-confirm.tsx"),
   route("owners", "routes/owners.tsx"),
   route("tenants", "routes/tenants.tsx"),
+  route("tenants/invite", "routes/tenant-invite.tsx"),
   route("account/action", "routes/account-action.tsx"),
   route("reference", "routes/reference.tsx"),
 ] satisfies RouteConfig;

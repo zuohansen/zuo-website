@@ -5,6 +5,7 @@ import type { Route } from "./+types/owners";
 import type { PageHandle } from "../root";
 import { SignInPage, type SignInWords } from "../portal/SignInPage";
 import { PORTAL_ANALYTICS } from "../portal/shared";
+import { OwnerDashboard } from "../portal/OwnerDashboard";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Owner sign-in · Prospect Horizon Properties" },
@@ -29,6 +30,7 @@ const WORDS: SignInWords = {
   greeting: "Your rentals",
   emptyTitle: "Your leases will show here",
   emptyText: "Next, you'll add a lease, attach its property and invite your tenants. That part is being built now.",
+  dashboard: <OwnerDashboard />,
 };
 
 export default function Owners() {

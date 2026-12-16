@@ -28,6 +28,7 @@ type GoogleProvider = { setCustomParameters(params: Record<string, string>): voi
 
 export type AuthSdk = {
   signInWithEmailAndPassword(auth: Auth, email: string, password: string): Promise<UserCredential>;
+  createUserWithEmailAndPassword(auth: Auth, email: string, password: string): Promise<UserCredential>;
   GoogleAuthProvider: new () => GoogleProvider;
   signInWithPopup(auth: Auth, provider: GoogleProvider): Promise<UserCredential>;
   signInWithRedirect(auth: Auth, provider: GoogleProvider): Promise<never>;
@@ -104,12 +105,14 @@ export function firebaseMessage(err: unknown) {
 export type SessionResult = { ok: boolean; status: number; home?: string; error?: string; message?: string };
 
 /** Swaps Firebase's pass for our session, then signs out of Firebase. Gives back the Worker's answer. The pass goes
- *  only in the request body, never in an address. */
+ *  only in the request body, never in an address. `proof` is a password link's code; `invite` is a tenant invite
+ *  link's code (milestone 2). */
 export async function startSession(
   { auth, sdk }: Firebase,
   user: FirebaseUser,
   as: "owner" | "tenant",
   proof?: string,
+  invite?: string,
 ): Promise<SessionResult> {
   let status = 0;
   let data: Record<string, unknown> = {};
@@ -118,7 +121,7 @@ export async function startSession(
     const res = await fetch("/api/portal/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(proof ? { idToken, as, proof } : { idToken, as }),
+      body: JSON.stringify({ idToken, as, ...(proof ? { proof } : {}), ...(invite ? { invite } : {}) }),
     });
     status = res.status;
     data = await res.json().catch(() => ({}));
