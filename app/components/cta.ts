@@ -5,8 +5,10 @@ import { track } from "../lib/analytics";
  *  Pass `place` when the element isn't inside one of those in the DOM (a React Aria Modal renders a div, not <dialog>). */
 export function trackCtaClick(el: Element, place?: string) {
   const holder = el.closest("section[id], header, footer, dialog");
-  track("cta_clicked", {
-    label: (el.textContent ?? "").replace(/\s+/g, " ").trim().slice(0, 60),
-    place: place ?? (holder ? holder.id || holder.tagName.toLowerCase() : "page"),
-  });
+  trackCta(el.textContent ?? "", place ?? (holder ? holder.id || holder.tagName.toLowerCase() : "page"));
+}
+
+/** The same event for a control with no element to read (a menu item): the label as shown, and the place. */
+export function trackCta(label: string, place: string) {
+  track("cta_clicked", { label: label.replace(/\s+/g, " ").trim().slice(0, 60), place });
 }

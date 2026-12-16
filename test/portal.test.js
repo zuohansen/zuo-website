@@ -349,10 +349,14 @@ describe("Pages and Google's sign-in pass-through", () => {
     expect((await call("/__/auth/handler", { method: "POST", body: {} })).status).toBe(405);
   });
 
-  it("the home page links Tenant login and Owner login to the portal, and the old log-in box is gone", async () => {
+  it("the home page links Owner sign-in and Tenant sign-in to the portal, with no account bar, and the old log-in box is gone", async () => {
     const home = await (await call("/")).text();
-    expect(home).toMatch(/<a class="top-link" href="\/tenants">/);
-    expect(home).toMatch(/<a class="top-link" href="\/owners">/);
+    expect(home).toMatch(/<a [^>]*href="\/owners"[^>]*>Owner sign-in<\/a>/);
+    expect(home).toMatch(/<a [^>]*href="\/tenants"[^>]*>Tenant sign-in<\/a>/);
+    expect(home).not.toContain("top-bar");
+    expect(home).not.toContain("top-link");
+    expect(home).not.toContain("Tenant login");
+    expect(home).not.toContain("Owner login");
     expect(home).not.toContain("login-dialog");
     expect(home).not.toContain("data-login");
   });
