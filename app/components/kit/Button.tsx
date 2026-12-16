@@ -6,9 +6,10 @@ import { tv, type VariantProps } from "tailwind-variants";
 import { Icon } from "../Icon";
 import { focusRing } from "./utils";
 
-/** lamp: amber call to action. ghost: outlined, for night (navy) backgrounds. quiet: outlined, for daylight
- *  backgrounds and the form cards. text: no outline (the kit's "quiet"). destructive: red. */
-export type ButtonVariant = "lamp" | "ghost" | "quiet" | "text" | "destructive";
+/** lamp: amber call to action. ghost: outlined, for night (navy) backgrounds. follow: outlined, for a page surface
+ *  that follows the device (ink on daylight, the ghost look on night). quiet: outlined, for daylight backgrounds and
+ *  the form cards. text: no outline (the kit's "quiet"). destructive: red. */
+export type ButtonVariant = "lamp" | "ghost" | "follow" | "quiet" | "text" | "destructive";
 /** md: the standard 48px button. sm: the 44px one in the header ("Get started"). icon: a 44px square for one icon. */
 export type ButtonSize = "md" | "sm" | "icon";
 
@@ -22,7 +23,8 @@ export const buttonStyles = tv({
     variant: {
       lamp: "btn-lamp border-transparent bg-lamp text-lamp-ink hovered:bg-lamp-hover pressed:bg-lamp pressed:brightness-90",
       ghost: "btn-ghost border-night-ink/35 bg-transparent text-night-ink hovered:border-night-ink hovered:bg-night-ink/10 pressed:bg-night-ink/20",
-      quiet: "btn-quiet border-line bg-transparent text-ink hovered:border-ink hovered:bg-tint pressed:bg-line",
+      follow: "btn-ghost border-ink/35 bg-transparent text-ink hovered:border-ink hovered:bg-ink/10 pressed:bg-ink/20 dark:border-night-ink/35 dark:text-night-ink dark:hovered:border-night-ink dark:hovered:bg-night-ink/10 dark:pressed:bg-night-ink/20",
+      quiet: "btn-quiet border-control bg-transparent text-ink hovered:border-ink hovered:bg-tint pressed:bg-line",
       text: "border-transparent bg-transparent text-ink hovered:bg-tint pressed:bg-line",
       destructive: "border-transparent bg-over text-card hovered:bg-over/90 pressed:bg-over pressed:brightness-90",
     },

@@ -10,7 +10,7 @@ import { Form, Link as AriaLink } from "react-aria-components";
 import { Button, LinkButton } from "../components/Button";
 import { Card } from "../components/Card";
 import { InputField } from "../components/fields";
-import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { NightPage, pageCopyClass, nightH1Class } from "../components/NightPage";
 import { StatusMessage } from "../components/StatusMessage";
 import { errorCode, firebaseMessage, loadFirebase, startSession, type Firebase, type SessionResult, type UserCredential } from "./firebase";
 import { GoogleLogo } from "./SignInPage";
@@ -136,7 +136,7 @@ export function InvitePage() {
 
   return (
     <NightPage titleId="i-title" analytics={false} mainProps={{ "data-portal": "invite" }}>
-      <div className={nightCopyClass}>
+      <div className={pageCopyClass}>
         <h1 id="i-title" className={nightH1Class}>
           {firstName ? `Welcome, ${firstName}` : "Your invite"}
         </h1>

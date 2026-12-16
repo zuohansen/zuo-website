@@ -22,7 +22,7 @@ const styles = tv({
   base: "box-border flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border bg-paper px-3 py-2 text-start font-sans text-base text-ink transition [-webkit-tap-highlight-color:transparent]",
   variants: {
     isDisabled: {
-      false: "border-line hovered:border-muted pressed:bg-tint group-invalid:border-over forced-colors:group-invalid:outline-[Mark]",
+      false: "border-control hovered:border-muted pressed:bg-tint group-invalid:border-over forced-colors:group-invalid:outline-[Mark]",
       true: "border-line opacity-60 cursor-default forced-colors:text-[GrayText]",
     },
     isOpen: {

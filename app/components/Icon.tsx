@@ -4,13 +4,10 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
-  House,
   Info,
   LoaderCircle,
   Menu,
   Minus,
-  User,
-  Wrench,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -19,9 +16,6 @@ import {
 // stroke width, so every icon on the site has the same weight. The brand logo (Brand.tsx) stays hand-drawn.
 
 const ICONS = {
-  user: User,
-  house: House,
-  wrench: Wrench,
   menu: Menu,
   close: X,
   check: Check,

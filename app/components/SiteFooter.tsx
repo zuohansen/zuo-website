@@ -3,13 +3,13 @@ import { BrandName } from "./Brand";
 import { wrapClass } from "./Wrap";
 
 /** home: the home page (pitch, and links to its sections). vendor-pages: /vendors, /vendors/sign-in,
- *  /vendors/account and the portal pages (links to Home, How it works, Vendors and Contact). */
+ *  /vendors/account and the portal pages (links to Home, How it works, For vendors and Contact). */
 export type FooterVariant = "home" | "vendor-pages";
 
 const HOME_PITCH =
-  "Property management with no monthly fee, for single-family rentals and multi-family rentals with up to four units. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
+  "Property management with no monthly fee. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
 const VENDOR_PITCH =
-  "Repair-first property management for single-family rentals and multi-family rentals with up to four units. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
+  "Repair-first property management. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
 
 const LINKS: Record<FooterVariant, readonly (readonly [string, string])[]> = {
   home: [
@@ -19,11 +19,12 @@ const LINKS: Record<FooterVariant, readonly (readonly [string, string])[]> = {
     ["#pricing", "Pricing"],
     ["#about", "About"],
     ["#contact", "Contact"],
+    ["/vendors", "For vendors"],
   ],
   "vendor-pages": [
     ["/", "Home"],
     ["/#how", "How it works"],
-    ["/vendors", "Vendors"],
+    ["/vendors", "For vendors"],
     ["/#contact", "Contact"],
   ],
 };

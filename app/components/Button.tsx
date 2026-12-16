@@ -9,9 +9,9 @@ import { trackCtaClick } from "./cta";
 
 // The site's buttons, built on the React Aria starter kit's Button (components/kit/Button.tsx).
 
-/** lamp: amber call to action. ghost: outlined, for night (navy) backgrounds. quiet: outlined, for daylight
- *  backgrounds and the form cards. */
-export type ButtonVariant = Extract<KitVariant, "lamp" | "ghost" | "quiet">;
+/** lamp: amber call to action. ghost: outlined, for night (navy) backgrounds. follow: outlined, for a page surface
+ *  that follows the device (vendor and portal pages). quiet: outlined, for daylight backgrounds and the form cards. */
+export type ButtonVariant = Extract<KitVariant, "lamp" | "ghost" | "follow" | "quiet">;
 /** md: the standard 48px button. sm: the 44px one in the header ("Get started"). */
 export type ButtonSize = Extract<KitSize, "md" | "sm">;
 

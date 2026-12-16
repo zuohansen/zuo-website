@@ -67,7 +67,7 @@ export function TimeGrid({
                   }}
                   aria-label={`${day.label}, ${w.label}${w.best ? ", the tenants' preferred time" : ""}`}
                   // As before, a "Best" window keeps its green border when it's picked.
-                  className={`${slotClass} ${w.best ? "v-best border-save" : "border-line selected:border-lamp"}`}
+                  className={`${slotClass} ${w.best ? "v-best border-save" : "border-control selected:border-lamp"}`}
                 >
                   <span>{w.label}</span>
                   {w.best ? (

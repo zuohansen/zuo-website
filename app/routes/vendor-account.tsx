@@ -7,7 +7,7 @@ import type { Route } from "./+types/vendor-account";
 import type { PageHandle } from "../root";
 import { Button, LinkButton } from "../components/Button";
 import { Card } from "../components/Card";
-import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { NightPage, pageCopyClass, nightH1Class } from "../components/NightPage";
 import { StatusMessage } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { JobCard, type VendorJob } from "../vendor-account/JobCard";
@@ -100,7 +100,7 @@ export default function VendorAccount() {
 
   return (
     <NightPage titleId="a-title">
-      <div className={nightCopyClass}>
+      <div className={pageCopyClass}>
         <h1 id="a-title" className={nightH1Class}>Your vendor page</h1>
         {who ? <p id="a-who">{`Signed in as ${who.business_name} (${who.email}).`}</p> : null}
         <p>After your visit, upload your written estimate under the job. A PDF works best. Photos of a paper estimate work too.</p>
@@ -108,7 +108,7 @@ export default function VendorAccount() {
           Questions? Text or call <a href="sms:+14704704669" className="whitespace-nowrap">(470) 470-4669</a>.
         </p>
         {who ? (
-          <Button variant="ghost" id="a-signout" className="a-signout justify-self-start" onPress={signOut}>
+          <Button variant="follow" id="a-signout" className="a-signout justify-self-start" onPress={signOut}>
             Sign out
           </Button>
         ) : null}

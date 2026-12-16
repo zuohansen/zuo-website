@@ -7,7 +7,7 @@ import type { Route } from "./+types/vendor-sign-in";
 import type { PageHandle } from "../root";
 import { Button } from "../components/Button";
 import { InputField, PreviewNote, SpamTrap, formCardClass } from "../components/fields";
-import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { NightPage, pageCopyClass, nightH1Class } from "../components/NightPage";
 import { Card } from "../components/Card";
 import { StatusMessage, type StatusKind } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
@@ -87,7 +87,7 @@ export default function VendorSignIn() {
 
   return (
     <NightPage titleId="s-title">
-      <div className={nightCopyClass}>
+      <div className={pageCopyClass}>
         <h1 id="s-title" className={nightH1Class}>Sign in to your vendor page</h1>
         <p>Enter the email you used when you sent your times. We'll email you a link that signs you in. There's no password to remember.</p>
         <p>

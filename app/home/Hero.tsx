@@ -193,7 +193,7 @@ function Phone() {
 export default function Hero() {
   return (
     <section
-      className="hero relative isolate grid min-h-[calc(100svh_-_var(--header-h)_-_var(--top-h)_-_env(safe-area-inset-top,0px))] items-center overflow-hidden bg-night pt-10 pb-40 md:pt-16 md:pb-48 lg:pt-18 lg:pb-56 text-night-ink"
+      className="hero relative isolate grid min-h-[calc(100svh_-_var(--header-h)_-_env(safe-area-inset-top,0px))] items-center overflow-hidden bg-night pt-10 pb-40 md:pt-16 md:pb-48 lg:pt-18 lg:pb-56 text-night-ink"
       id="home"
       aria-labelledby="home-title"
     >

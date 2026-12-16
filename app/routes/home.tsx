@@ -24,7 +24,7 @@ export const meta: Route.MetaFunction = () => [
   {
     name: "description",
     content:
-      "Property management with no monthly fee. We get paid only when we save you money on a repair. For single-family rentals and multi-family rentals with up to four units, in New York City, the Tri-State area, Greater Atlanta and Greater Toronto.",
+      "Property management with no monthly fee. We get paid only when we save you money on a repair. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto.",
   },
   { name: "claude:viewport-fit-sides", content: "cover" },
 ];

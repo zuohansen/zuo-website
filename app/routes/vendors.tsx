@@ -1,6 +1,6 @@
 import type { Route } from "./+types/vendors";
 import type { PageHandle } from "../root";
-import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { NightPage, followMutedClass, pageCopyClass, nightH1Class } from "../components/NightPage";
 import { VendorForm } from "../vendors/VendorForm";
 
 // /vendors: vendors send the times they could come on site for an estimate. The night contact layout from the
@@ -55,14 +55,14 @@ export const handle: PageHandle = {
 export default function Vendors() {
   return (
     <NightPage titleId="v-title">
-      <div className={nightCopyClass}>
+      <div className={pageCopyClass}>
         <h1 id="v-title" className={nightH1Class}>Send your times for an on-site estimate</h1>
         <p>
           Tell us about your business, pick the job, and tap every 2-hour window you could arrive. We match your times with the tenants' schedule and confirm one visit with you.
         </p>
         <div className="next mt-2 grid gap-2.5">
           <h2 className="font-sans text-lg font-semibold tracking-normal">What happens next</h2>
-          <ol className="next-steps m-0 grid list-decimal gap-1.5 pl-5 text-night-muted">
+          <ol className={`next-steps m-0 grid list-decimal gap-1.5 pl-5 ${followMutedClass}`}>
             <li>We check your times against the tenants' schedule.</li>
             <li>We confirm one visit with you, with the street address if you don't have it yet.</li>
             <li>You inspect the job and upload a written, itemized estimate on your vendor page.</li>
