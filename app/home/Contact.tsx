@@ -88,7 +88,11 @@ export default function Contact() {
   /** A suggested address was picked: fill in the street, city, state and ZIP code, and clear their messages. */
   const pickAddress = (a: PickedAddress) => {
     setValues((s) => ({ ...s, street: a.street || s.street, city: a.city || s.city, state: a.state || s.state, zip: a.zip || s.zip }));
-    setErrors((e) => ({ ...e, street: "", city: "", state: "", zip: "" }));
+    setErrors((e) => {
+      const next = { ...e };
+      for (const k of ["street", "city", "state", "zip"] as const) if (a[k]) next[k] = "";
+      return next;
+    });
     track("address_suggestion_picked", { country: a.country });
   };
 

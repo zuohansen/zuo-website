@@ -91,7 +91,9 @@ async function details(request, env) {
     headers: { "X-Goog-Api-Key": env.GOOGLE_PLACES_KEY, "X-Goog-FieldMask": "addressComponents" },
   });
   if (!res.ok) {
-    console.error("Places details answered", res.status);
+    // Google's error code and message (about the place ID, never the person), to diagnose a refusal.
+    const why = await res.json().catch(() => ({}));
+    console.error("Places details answered", res.status, why.error && why.error.status, String((why.error && why.error.message) || "").slice(0, 200));
     return reply({ ok: false, error: "unavailable" }, 502);
   }
   const data = await res.json();
