@@ -88,12 +88,12 @@ export function AddressField({
       onPick(a);
     } else {
       // Google sometimes can't give the parts of an address it just suggested (seen on staging, 2026-12-16: "Place
-      // ID is no longer valid"). Fill the city and state from the suggestion's second line, "Atlanta, GA, USA"; the
-      // lead types the ZIP code.
+      // ID is no longer valid"). Fill the city and state from the suggestion's second line, counted from the end:
+      // "Atlanta, GA, USA" or "North York, Toronto, ON, Canada" (city Toronto, province ON). The lead types the ZIP code.
       const parts = s.secondary.split(",").map((x) => x.trim()).filter(Boolean);
       if (parts.length >= 3) {
         const last = parts[parts.length - 1];
-        onPick({ street: s.main, city: parts[0], state: parts[1], zip: "", country: last === "Canada" ? "CA" : last === "USA" ? "US" : "" });
+        onPick({ street: s.main, city: parts[parts.length - 3], state: parts[parts.length - 2], zip: "", country: last === "Canada" ? "CA" : last === "USA" ? "US" : "" });
       }
     }
   };
