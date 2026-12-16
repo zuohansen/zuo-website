@@ -7,7 +7,8 @@
 //   - Owners are added by hand, by email (the owners table). There's no public owner sign-up. A Firebase user with
 //     that email is linked to the owner on first sign-in, once the email is shown to be theirs: Google says so, or
 //     they used the password link we emailed to that address.
-//   - Tenants are added by invite in milestone 2. Until then, /tenants signs no one in.
+//   - Tenants join through an emailed invite (leases.js). Signing up from the invite link, with the invited email,
+//     makes them active on that lease; /tenants then lets them in.
 // Settings, set in Cloudflare:
 //   FIREBASE_PROJECT_ID  the Firebase project (wrangler.jsonc; public)
 //   FIREBASE_SA_KEY      the JSON key of a service account with the "Firebase Authentication Admin" role (a secret).
@@ -21,6 +22,7 @@ import {
 import {
   verifyIdToken, lookupUser, lookupEmail, createUser, passwordResetCode, markEmailVerified, MissingSetup,
 } from "./firebase.js";
+import { leaseRoute, liveInvite, INVITE_GONE } from "./leases.js";
 
 export const PORTAL_COOKIE = "ph_portal";
 export const PORTAL_SESSION_DAYS = 30;
@@ -47,7 +49,7 @@ export function portalRoute(request, url, env, ctx) {
     "/api/portal/sign-out": ["POST", () => signOut(request, env)],
     "/api/portal/password-link": ["POST", () => passwordLink(request, env, ctx)],
   }[url.pathname];
-  if (!api) return null;
+  if (!api) return leaseRoute(request, url, env, ctx); // leases, properties and invites (leases.js)
   if (request.method !== api[0]) return reply({ ok: false, error: `Use ${api[0]}.` }, 405);
   return api[1]();
 }
@@ -116,6 +118,21 @@ async function startSession(request, env, ctx) {
   if (provider !== "password" && provider !== "google.com") return answer("refused", 401);
   const email = typeof claims.email === "string" ? claims.email.trim().toLowerCase() : "";
 
+  // A tenant accepting an emailed invite (body.invite is the link's code). The link shows the email is theirs (A6),
+  // and they must sign in with the invited email (C6).
+  let invite = null;
+  if (as === "tenant" && body.invite !== undefined) {
+    invite = await liveInvite(env, body.invite);
+    if (!invite) return reply({ ok: false, ...INVITE_GONE }, 410);
+    if (email !== invite.email) {
+      return reply({
+        ok: false,
+        error: "wrong_email",
+        message: `Use ${invite.email} to accept this invite. It's the address your landlord invited.`,
+      }, 403);
+    }
+  }
+
   let account = await env.DB.prepare(
     `SELECT a.id, o.id AS owner_id FROM accounts a LEFT JOIN owners o ON o.id = a.owner_id WHERE a.firebase_uid = ?`
   ).bind(claims.sub).first();
@@ -128,9 +145,9 @@ async function startSession(request, env, ctx) {
     if (owner) {
       if (claims.email_verified === true) linkOwner = owner;
       else if (proof && (proofLink = await liveLink(env, "password", proof, email))) linkOwner = owner;
-      else if (!account || as === "owner") return answer("verify", 403);
+      else if (!invite && (!account || as === "owner")) return answer("verify", 403);
     }
-    if (!account && !linkOwner) return answer(as, 403);
+    if (!account && !linkOwner && !invite) return answer(as, 403);
   }
 
   // Firebase's own record has the last word: a user turned off in Firebase, or a pass from before a password change
@@ -145,25 +162,41 @@ async function startSession(request, env, ctx) {
   }
   if (!user || user.disabled || Number(user.validSince || 0) > claims.iat) return answer("stale", 401);
 
-  if (linkOwner) {
-    if (proofLink) {
-      // One statement checks and uses up the link, so the same link can't work twice.
-      const spent = await env.DB.prepare(
-        "UPDATE portal_links SET used_at = ? WHERE id = ? AND used_at IS NULL RETURNING id"
-      ).bind(new Date().toISOString(), proofLink.id).first();
-      if (!spent) return answer("verify", 403);
-      ctx.waitUntil(markEmailVerified(env, claims.sub).catch((err) => {
-        console.error("Marking the email checked failed:", err && err.message);
-      }));
-    }
+  const checked = () => ctx.waitUntil(markEmailVerified(env, claims.sub).catch((err) => {
+    console.error("Marking the email checked failed:", err && err.message);
+  }));
+  if (proofLink) {
+    // One statement checks and uses up the link, so the same link can't work twice.
+    const spent = await env.DB.prepare(
+      "UPDATE portal_links SET used_at = ? WHERE id = ? AND used_at IS NULL RETURNING id"
+    ).bind(new Date().toISOString(), proofLink.id).first();
+    if (!spent) return answer("verify", 403);
+    checked();
+  }
+  if (!account || linkOwner) {
     account = await env.DB.prepare(
       `INSERT INTO accounts (firebase_uid, email, owner_id) VALUES (?, ?, ?)
-       ON CONFLICT(firebase_uid) DO UPDATE SET owner_id = excluded.owner_id
+       ON CONFLICT(firebase_uid) DO UPDATE SET owner_id = coalesce(excluded.owner_id, accounts.owner_id)
        RETURNING id, owner_id`
-    ).bind(claims.sub, email, linkOwner.id).first();
+    ).bind(claims.sub, email, linkOwner ? linkOwner.id : null).first();
+  }
+  if (invite) {
+    const joinedAt = new Date().toISOString();
+    // One statement checks and uses up the invite, so the same link can't add two accounts.
+    const used = await env.DB.prepare(
+      "UPDATE tenant_invites SET used_at = ? WHERE id = ? AND used_at IS NULL AND cancelled_at IS NULL RETURNING id"
+    ).bind(joinedAt, invite.id).first();
+    if (!used) return reply({ ok: false, ...INVITE_GONE }, 410);
+    await env.DB.prepare("UPDATE tenants SET account_id = ?, status = 'active', joined_at = ? WHERE id = ?")
+      .bind(account.id, joinedAt, invite.tenant_id).run();
+    if (claims.email_verified !== true) checked();
   }
   if (as === "owner" && !account.owner_id) return answer("owner", 403);
-  if (as === "tenant") return answer("tenant", 403); // milestone 2 adds tenants
+  if (as === "tenant") {
+    const tenancy = await env.DB.prepare("SELECT 1 FROM tenants WHERE account_id = ? AND status = 'active' LIMIT 1")
+      .bind(account.id).first();
+    if (!tenancy) return answer("tenant", 403);
+  }
 
   const recent = await env.DB.prepare(
     "SELECT count(*) AS n FROM portal_sessions WHERE account_id = ? AND created_at > ?"
@@ -204,7 +237,9 @@ export async function currentAccount(request, env) {
   const token = sessionToken(request);
   if (!token) return null;
   return env.DB.prepare(
-    `SELECT a.id, a.email, o.id AS owner_id, o.first_name FROM portal_sessions s
+    `SELECT a.id, a.email, o.id AS owner_id, o.first_name,
+     EXISTS (SELECT 1 FROM tenants t WHERE t.account_id = a.id AND t.status = 'active') AS is_tenant
+     FROM portal_sessions s
      JOIN accounts a ON a.id = s.account_id LEFT JOIN owners o ON o.id = a.owner_id
      WHERE s.token_hash = ? AND s.expires_at > ?`
   ).bind(await sha256hex(token), new Date().toISOString()).first();
@@ -221,7 +256,7 @@ async function me(request, env) {
     email: account.email,
     first_name: account.first_name || "",
     owner: Boolean(account.owner_id),
-    tenant: false, // milestone 2
+    tenant: Boolean(account.is_tenant),
   });
 }
 

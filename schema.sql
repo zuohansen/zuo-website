@@ -184,3 +184,80 @@ CREATE TABLE IF NOT EXISTS portal_links (
   used_at    TEXT
 );
 CREATE INDEX IF NOT EXISTS portal_links_email ON portal_links (email, purpose, created_at);
+
+-- Tenant portal, milestone 2 (board card #9, 2026-12-15): the owner adds a lease (a PDF) first, attaches a property,
+-- then invites tenants onto the lease (Hansen, 2026-12-14). Addresses, names, emails and amounts live only here,
+-- never in the public code. Money is in cents.
+
+-- country 'CA' or 'US' sets the currency (CAD or USD) and the bank debit (PAD or ACH, milestone 3). timezone comes
+-- from the province or state, for counting months.
+CREATE TABLE IF NOT EXISTS properties (
+  id          INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id    INTEGER NOT NULL REFERENCES owners(id),
+  unit_label  TEXT    NOT NULL DEFAULT '',
+  street      TEXT    NOT NULL,
+  city        TEXT    NOT NULL,
+  region      TEXT    NOT NULL,
+  postal_code TEXT    NOT NULL,
+  country     TEXT    NOT NULL CHECK (country IN ('CA', 'US')),
+  currency    TEXT    NOT NULL CHECK (currency IN ('CAD', 'USD')),
+  timezone    TEXT    NOT NULL,
+  created_at  TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS properties_owner ON properties (owner_id);
+
+-- property_id is empty while the lease is a draft. end_date is empty for a month-to-month lease. Dates are
+-- YYYY-MM-DD. Rent is due on the 1st.
+CREATE TABLE IF NOT EXISTS leases (
+  id               INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id         INTEGER NOT NULL REFERENCES owners(id),
+  property_id      INTEGER REFERENCES properties(id),
+  start_date       TEXT    NOT NULL,
+  end_date         TEXT,
+  total_rent_cents INTEGER NOT NULL,
+  created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+CREATE INDEX IF NOT EXISTS leases_owner ON leases (owner_id);
+CREATE INDEX IF NOT EXISTS leases_property ON leases (property_id);
+
+-- Every uploaded PDF of a lease. The newest version is the current one; earlier ones are kept. The file is in the
+-- LEASES storage (R2) at r2_key.
+CREATE TABLE IF NOT EXISTS lease_files (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  lease_id   INTEGER NOT NULL REFERENCES leases(id),
+  version    INTEGER NOT NULL,
+  r2_key     TEXT    NOT NULL,
+  file_name  TEXT    NOT NULL,
+  size       INTEGER NOT NULL,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  UNIQUE (lease_id, version)
+);
+
+-- A tenant on a lease, with their own monthly share. status: 'invited', 'active' (accepted, account_id set) or
+-- 'cancelled'. One row per email per lease; inviting the same email again replaces the old link.
+CREATE TABLE IF NOT EXISTS tenants (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  lease_id   INTEGER NOT NULL REFERENCES leases(id),
+  account_id INTEGER REFERENCES accounts(id),
+  first_name TEXT    NOT NULL,
+  last_name  TEXT    NOT NULL,
+  email      TEXT    NOT NULL,
+  rent_cents INTEGER NOT NULL,
+  status     TEXT    NOT NULL DEFAULT 'invited' CHECK (status IN ('invited', 'active', 'cancelled')),
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  joined_at  TEXT,
+  UNIQUE (lease_id, email)
+);
+CREATE INDEX IF NOT EXISTS tenants_account ON tenants (account_id);
+
+-- Invite links (7 days). Only the hash of the link's code is kept.
+CREATE TABLE IF NOT EXISTS tenant_invites (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  tenant_id    INTEGER NOT NULL REFERENCES tenants(id),
+  token_hash   TEXT    NOT NULL UNIQUE,
+  created_at   TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now')),
+  expires_at   TEXT    NOT NULL,
+  used_at      TEXT,
+  cancelled_at TEXT
+);
+CREATE INDEX IF NOT EXISTS tenant_invites_tenant ON tenant_invites (tenant_id);

@@ -114,12 +114,14 @@ export const firebaseUser = (uid, email = OWNER_EMAIL, extra = {}) => ({ localId
 
 // Calls the Worker directly and waits for its background work (emails) to finish. envOverride changes settings for
 // one call, for example a missing secret.
-export async function call(path, { method = "GET", body, cookie, origin, envOverride = {} } = {}) {
-  const headers = {};
+// raw sends bytes as the body (a file upload), with any extra headers.
+export async function call(path, { method = "GET", body, raw, headers: extra = {}, cookie, origin, envOverride = {} } = {}) {
+  const headers = { ...extra };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (cookie) headers.Cookie = cookie;
   if (origin) headers.Origin = origin;
-  const request = new Request(SITE + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  const payload = raw !== undefined ? raw : body === undefined ? undefined : JSON.stringify(body);
+  const request = new Request(SITE + path, { method, headers, body: payload });
   const ctx = createExecutionContext();
   const res = await worker.fetch(request, { ...env, ...envOverride }, ctx);
   await waitOnExecutionContext(ctx);
@@ -130,6 +132,11 @@ export async function resetPortal() {
   forgetFirebaseKeys();
   forgetGoogleTokens();
   await env.DB.batch([
+    env.DB.prepare("DELETE FROM tenant_invites"),
+    env.DB.prepare("DELETE FROM tenants"),
+    env.DB.prepare("DELETE FROM lease_files"),
+    env.DB.prepare("DELETE FROM leases"),
+    env.DB.prepare("DELETE FROM properties"),
     env.DB.prepare("DELETE FROM portal_sessions"),
     env.DB.prepare("DELETE FROM portal_links"),
     env.DB.prepare("DELETE FROM accounts"),
