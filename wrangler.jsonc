@@ -41,7 +41,8 @@
     { "name": "LEAD_EMAIL" }
   ],
   "r2_buckets": [
-    { "binding": "ESTIMATES", "bucket_name": "zuo-estimates" }
+    { "binding": "ESTIMATES", "bucket_name": "zuo-estimates" },
+    { "binding": "LEASES", "bucket_name": "zuo-leases" }
   ],
 
   "env": {
@@ -70,7 +71,8 @@
         { "name": "LEAD_EMAIL" }
       ],
       "r2_buckets": [
-        { "binding": "ESTIMATES", "bucket_name": "zuo-estimates-staging" }
+        { "binding": "ESTIMATES", "bucket_name": "zuo-estimates-staging" },
+        { "binding": "LEASES", "bucket_name": "zuo-leases-staging" }
       ]
     }
   }
