@@ -1,8 +1,9 @@
-/** The Brooklyn brownstone logo, in lamp amber. Hidden on screens 340px wide or less, as before. */
+/** The Brooklyn brownstone logo, in lamp amber (hand-drawn: the one icon that is not from the icon set). Hidden when
+ *  the header row is narrower than 20rem (a phone about 340px wide or less), as before; the row is a container. */
 export function BrandMark() {
   return (
     <svg
-      className="brand-mark flex-none text-lamp max-[341px]:hidden"
+      className="brand-mark flex-none text-lamp @max-xs:hidden"
       width="22"
       height="26"
       viewBox="0 0 24 28"
@@ -31,13 +32,13 @@ export function BrandMark() {
   );
 }
 
-/** "Prospect Horizon Properties" in the serif, shrinking on phones. Under 560px "Properties" drops to its own line,
+/** "Prospect Horizon Properties" in the serif, shrinking on phones. Under 640px "Properties" drops to its own line,
  *  so the longer name leaves room for the header's buttons. The colour comes from the parent. */
 export function BrandName({ className = "" }: { className?: string }) {
   return (
-    <span className={`brand-text whitespace-nowrap leading-[1.1] ${className}`}>
-      <span className="brand-name font-serif text-[1.35rem] font-[650] max-[561px]:text-[1.15rem] max-[421px]:text-[1.05rem] max-[361px]:text-[0.98rem]">
-        Prospect Horizon <span className="brand-last max-[561px]:block">Properties</span>
+    <span className={`brand-text whitespace-nowrap leading-tight ${className}`}>
+      <span className="brand-name font-serif text-base font-semibold sm:text-xl">
+        Prospect Horizon <span className="brand-last max-sm:block">Properties</span>
       </span>
     </span>
   );

@@ -13,16 +13,16 @@ const TICKS = [
 export default function Tenants() {
   return (
     <section className={sectionClass} id="tenants" aria-labelledby="tenants-title">
-      <Wrap className="split grid grid-cols-[minmax(0,5fr)_minmax(0,7fr)] items-start gap-[clamp(28px,5vw,80px)] max-[821px]:grid-cols-[minmax(0,1fr)]">
-        <div className={sectionHeadClass}>
+      <Wrap className="split grid grid-cols-1 items-start gap-7 md:grid-cols-12 md:gap-12 lg:gap-16">
+        <div className={`${sectionHeadClass} md:col-span-5`}>
           <h2 id="tenants-title">A home that's looked after</h2>
           <p>Good repairs are part of being a good landlord. Your tenants get:</p>
         </div>
-        <ul className="ticks m-0 grid list-none border-b border-line p-0">
+        <ul className="ticks m-0 grid list-none md:col-span-7 border-b border-line p-0">
           {TICKS.map((t) => (
             <li
               key={t}
-              className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-[10px] border-t border-line py-[15px] before:mt-[0.5em] before:h-[6px] before:w-[11px] before:border-b-2 before:border-l-2 before:border-save before:content-[''] before:[transform:rotate(-45deg)]"
+              className="flex gap-3 border-t border-line py-4 before:mt-2.5 before:h-1.5 before:w-3 before:flex-none before:-rotate-45 before:border-b-2 before:border-l-2 before:border-save before:content-['']"
             >
               {t}
             </li>

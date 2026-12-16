@@ -275,3 +275,22 @@ describe("W4. Caching", () => {
     }
   });
 });
+
+describe("W2. /reference (the design reference page)", () => {
+  it("answers 404 on production, however the address is spelled", async () => {
+    expect(env.ENVIRONMENT).toBe("production");
+    for (const path of ["/reference", "/reference/", "/reference.html", "/Reference", "/reference.data", "/reference?x=1"]) {
+      const res = await SELF.fetch(`${SITE}${path}`);
+      expect(res.status, path).toBe(404);
+      expect(await res.text()).not.toContain("Design reference");
+    }
+  });
+});
+
+describe("W5. Font caching", () => {
+  it("caches the self-hosted fonts for 30 days", async () => {
+    const res = await SELF.fetch("https://prospecthorizon.properties/fonts/public-sans-latin-wght-normal.woff2");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("public, max-age=2592000");
+  });
+});

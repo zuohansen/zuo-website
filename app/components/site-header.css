@@ -1,9 +1,13 @@
 @reference "../app.css";
 
-/* The account bar's pills (Tenant login, Owner login, Vendors): outlined, with an amber icon. They are styled here,
-   on the plain `top-link` class, because Tenant login and Owner login are plain links with exactly the old markup
-   (`<a class="top-link" href="/tenants">`, which the portal tests check). Unlayered, so it wins over the base link
-   style, as the old site.css rule did. */
+/* The account bar's pills (Tenant login, Owner login, Vendors): outlined, with an amber icon, at least 44px tall.
+   They are styled here, on the plain `top-link` class, because Tenant login and Owner login are plain links with
+   exactly the old markup (`<a class="top-link" href="/tenants">`, which the portal tests check). Unlayered, so it
+   wins over the base link style, as the old site.css rule did. Hover lights the border and fills the pill a little;
+   pressed fills it more. */
 .top-link {
-  @apply inline-flex min-h-[34px] cursor-pointer items-center gap-[7px] whitespace-nowrap rounded-full border-[1.5px] border-solid border-night-ink/40 bg-night px-[14px] py-[6px] font-sans text-[0.92rem] leading-[1.2] font-semibold text-night-ink no-underline transition-[border-color,color] duration-150 ease-[ease] hover:border-lamp hover:text-lamp-hover motion-reduce:transition-none max-[421px]:gap-[5px] max-[421px]:px-[10px] max-[421px]:text-[0.86rem];
+  @apply inline-flex min-h-11 cursor-pointer items-center gap-2 whitespace-nowrap rounded-full border-2 border-solid border-night-ink/40 bg-night px-2 py-2 font-sans text-sm leading-tight font-semibold text-night-ink no-underline transition duration-150 hover:border-lamp hover:bg-night-ink/10 hover:text-lamp-hover active:bg-night-ink/20 motion-reduce:transition-none sm:px-4;
+}
+.top-link:focus-visible {
+  @apply outline-2 outline-offset-2 outline-(color:--focus);
 }

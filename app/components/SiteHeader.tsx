@@ -1,16 +1,20 @@
-import { useEffect, useState } from "react";
-import { Button as AriaButton, Link as AriaLink, type PressEvent } from "react-aria-components";
+import { useEffect, useState, type KeyboardEvent } from "react";
+import { type PressEvent } from "react-aria-components";
 import { BrandMark, BrandName } from "./Brand";
 import { LinkButton } from "./Button";
+import { Icon } from "./Icon";
+import { Button as KitButton } from "./kit/Button";
+import { Link } from "./kit/Link";
 import { trackCtaClick } from "./cta";
 import { wrapClass } from "./Wrap";
 import "./site-header.css";
 
-// Breakpoints match the old site.css "max-width" rules: max-[561px] is "560px wide or less", and so on.
+// Screen widths are Tailwind's: the full nav shows from lg (1024px up), and the phone Menu below it. The header
+// row is a container, so the brand mark can hide on a very narrow phone (the row under 20rem) without a custom width.
 
 const brandLink =
-  "brand mr-auto inline-flex min-h-[44px] items-center gap-[10px] text-night-ink no-underline max-[421px]:gap-[8px]";
-const headerRow = `wrap ${wrapClass} header-inner relative flex min-h-(--header-h) items-center gap-x-[20px] gap-y-[8px] max-[401px]:gap-[8px] max-[361px]:pl-[12px] max-[361px]:pr-[12px]`;
+  "brand mr-auto inline-flex min-h-11 min-w-0 items-center gap-2 text-night-ink no-underline";
+const headerRow = `wrap ${wrapClass} @container header-inner relative flex min-h-(--header-h) items-center gap-x-5 gap-y-2 max-sm:gap-2 max-sm:pl-3 max-sm:pr-3`;
 const headerBox = "site-header z-30 border-b border-night-line bg-night text-night-ink sticky";
 
 /** The simpler header on /vendors, /vendors/sign-in and /vendors/account: the brand only, linking home. */
@@ -18,10 +22,10 @@ export function SimpleHeader() {
   return (
     <header className={`${headerBox} top-[env(safe-area-inset-top,0px)]`}>
       <div className={headerRow}>
-        <AriaLink className={brandLink} href="/" aria-label="Prospect Horizon Properties home">
+        <Link variant="plain" className={brandLink} href="/" aria-label="Prospect Horizon Properties home">
           <BrandMark />
           <BrandName />
-        </AriaLink>
+        </Link>
       </div>
     </header>
   );
@@ -31,26 +35,8 @@ export function SimpleHeader() {
 
 // The pills' look lives in site-header.css, on the plain `top-link` class.
 const topLink = "top-link";
-const topIcon = "flex-none text-lamp max-[351px]:hidden";
-
-const PersonIcon = () => (
-  <svg className={topIcon} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <circle cx="12" cy="8" r="4" />
-    <path d="M4 21a8 8 0 0 1 16 0" />
-  </svg>
-);
-const HouseIcon = () => (
-  <svg className={topIcon} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M3 11l9-7 9 7" />
-    <path d="M5 10v10h14V10" />
-    <path d="M10 20v-5h4v5" />
-  </svg>
-);
-const WrenchIcon = () => (
-  <svg className={topIcon} width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-    <path d="M14.7 6.3a4 4 0 0 0-5.2 5.2L3.6 17.4a1.7 1.7 0 0 0 2.4 2.4l5.9-5.9a4 4 0 0 0 5.2-5.2l-2.5 2.5-2.4-.6-.6-2.4z" />
-  </svg>
-);
+// The pill icons show from sm up; on a phone the three pills need the room (text alone is 290px wide at 320px).
+const topIcon = "text-lamp max-sm:hidden";
 
 const SECTIONS = [
   ["#mission", "Mission"],
@@ -60,15 +46,15 @@ const SECTIONS = [
   ["#about", "About"],
 ] as const;
 
-// Section links: muted, with an amber underline on the current section; in the phone menu, full-width rows.
+// Section links: muted, with an amber underline on the current section; in the phone menu, full-width 44px rows.
 const navLink =
-  "font-sans text-[0.97rem] leading-[1.2] font-medium text-night-muted no-underline px-[11px] py-[10px] hover:text-night-ink aria-[current=true]:text-night-ink aria-[current=true]:shadow-[inset_0_-2px_0_var(--lamp)] max-[1001px]:block max-[1001px]:border-b max-[1001px]:border-night-line max-[1001px]:px-[2px] max-[1001px]:py-[14px] max-[1001px]:text-left max-[1001px]:text-[1.05rem] max-[1001px]:aria-[current=true]:text-lamp max-[1001px]:aria-[current=true]:shadow-none";
+  "font-sans text-base leading-tight font-medium text-night-muted no-underline rounded-md px-3 py-2.5 min-h-11 inline-flex items-center hovered:bg-night-ink/10 hovered:text-night-ink pressed:bg-night-ink/20 aria-[current=true]:text-night-ink aria-[current=true]:shadow-[inset_0_-2px_0_var(--lamp)] max-lg:flex max-lg:rounded-none max-lg:border-b max-lg:border-night-line max-lg:px-0.5 max-lg:py-3.5 max-lg:text-left max-lg:text-lg max-lg:aria-[current=true]:text-lamp max-lg:aria-[current=true]:shadow-none";
 // The menu's extra rows (Tenant login, Owner login, Vendors), shown on phones only. Like the old page since the
 // portal (2026-12-15), all three are links inside the menu, so they share the section links' look.
-const navExtra = `nav-extra ${navLink} hidden`;
+const navExtra = `nav-extra ${navLink} lg:hidden`;
 
 /** The home page header: the account bar (Tenant login, Owner login, Vendors), which scrolls away, then the sticky
- *  row with the brand, the section nav, "Get started" and, up to 1000px wide, the Menu button.
+ *  row with the brand, the section nav, "Get started" and, below 1024px wide, the Menu button.
  *  It tracks its own clicks (`cta_clicked`, place "header") and highlights the section in view: it watches every
  *  `main > section[id]` on the page. */
 export function HomeHeader() {
@@ -92,78 +78,82 @@ export function HomeHeader() {
     if (tracked) trackCtaClick(e.target);
   };
 
+  // Escape closes the open menu and puts focus back on the Menu button.
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === "Escape" && open) {
+      setOpen(false);
+      document.getElementById("menu-btn")?.focus();
+    }
+  };
+
   return (
-    <header className={`${headerBox} with-top-bar top-[calc(env(safe-area-inset-top,0px)_-_var(--top-h))]`}>
+    <header onKeyDown={onKeyDown} className={`${headerBox} with-top-bar top-[calc(env(safe-area-inset-top,0px)_-_var(--top-h))]`}>
       <nav className="top-bar border-b border-night-line bg-night-2" aria-label="Accounts and vendors">
-        <div className={`wrap ${wrapClass} top-bar-inner flex min-h-[calc(var(--top-h)_-_1px)] items-center justify-end gap-[8px] max-[421px]:justify-center max-[421px]:gap-[6px]`}>
+        <div className={`wrap ${wrapClass} top-bar-inner flex min-h-[calc(var(--top-h)_-_1px)] items-center justify-center gap-2 sm:justify-end`}>
           {/* Plain links with exactly the old markup: the portal tests look for `<a class="top-link" href="/tenants">`. */}
           <a className={topLink} href="/tenants" onClick={(e) => trackCtaClick(e.currentTarget)}>
-            <PersonIcon />
+            <Icon name="user" size={16} className={topIcon} />
             Tenant login
           </a>
           <a className={topLink} href="/owners" onClick={(e) => trackCtaClick(e.currentTarget)}>
-            <HouseIcon />
+            <Icon name="house" size={16} className={topIcon} />
             Owner login
           </a>
-          <AriaLink className={topLink} href="/vendors" onPress={(e) => trackCtaClick(e.target)}>
-            <WrenchIcon />
+          <a className={topLink} href="/vendors" onClick={(e) => trackCtaClick(e.currentTarget)}>
+            <Icon name="wrench" size={16} className={topIcon} />
             Vendors
-          </AriaLink>
+          </a>
         </div>
       </nav>
       <div className={headerRow}>
-        <AriaLink className={brandLink} href="#home" aria-label="Prospect Horizon Properties, back to top">
+        <Link variant="plain" className={brandLink} href="#home" aria-label="Prospect Horizon Properties, back to top">
           <BrandMark />
           <BrandName />
-        </AriaLink>
+        </Link>
         <nav
           id="main-nav"
           aria-label="Sections"
-          className={`main-nav ${open ? "open max-[1001px]:flex" : "max-[1001px]:hidden"} flex items-center gap-[2px] max-[1001px]:absolute max-[1001px]:top-full max-[1001px]:right-0 max-[1001px]:left-0 max-[1001px]:flex-col max-[1001px]:items-stretch max-[1001px]:gap-0 max-[1001px]:border-b max-[1001px]:border-night-line max-[1001px]:bg-night max-[1001px]:pt-[4px] max-[1001px]:pr-[max(16px,env(safe-area-inset-right,0px))] max-[1001px]:pb-[16px] max-[1001px]:pl-[max(16px,env(safe-area-inset-left,0px))]`}
+          className={`main-nav ${open ? "open max-lg:flex" : "max-lg:hidden"} items-center gap-0.5 lg:flex max-lg:absolute max-lg:top-full max-lg:right-0 max-lg:left-0 max-lg:flex-col max-lg:items-stretch max-lg:gap-2 max-lg:border-b max-lg:border-night-line max-lg:bg-night max-lg:pt-1 max-lg:pr-[max(1rem,env(safe-area-inset-right,0px))] max-lg:pb-4 max-lg:pl-[max(1rem,env(safe-area-inset-left,0px))]`}
         >
           {SECTIONS.map(([href, label]) => (
-            <AriaLink
+            <Link
               key={href}
+              variant="plain"
               className={navLink}
               href={href}
               aria-current={current !== null && href === `#${current}` ? "true" : undefined}
               onPress={(e) => navPress(e)}
             >
               {label}
-            </AriaLink>
+            </Link>
           ))}
-          <AriaLink className={navExtra} href="/tenants" onPress={(e) => navPress(e, true)}>
+          <Link variant="plain" className={navExtra} href="/tenants" onPress={(e) => navPress(e, true)}>
             Tenant login
-          </AriaLink>
-          <AriaLink className={navExtra} href="/owners" onPress={(e) => navPress(e, true)}>
+          </Link>
+          <Link variant="plain" className={navExtra} href="/owners" onPress={(e) => navPress(e, true)}>
             Owner login
-          </AriaLink>
-          <AriaLink className={navExtra} href="/vendors" onPress={(e) => navPress(e, true)}>
+          </Link>
+          <Link variant="plain" className={navExtra} href="/vendors" onPress={(e) => navPress(e, true)}>
             Vendors
-          </AriaLink>
+          </Link>
         </nav>
-        <div className="header-actions flex items-center gap-[4px]">
-          <LinkButton
-            href="#contact"
-            size="sm"
-            trackCta
-            className="max-[561px]:whitespace-nowrap max-[401px]:px-[10px] max-[361px]:text-[0.9rem]"
-          >
+        <div className="header-actions flex items-center gap-2">
+          <LinkButton href="#contact" size="sm" trackCta className="whitespace-nowrap max-sm:px-3">
             Get started
           </LinkButton>
-          <AriaButton
+          <KitButton
             id="menu-btn"
-            className="menu-btn hidden min-h-[40px] cursor-pointer items-center gap-[8px] rounded-[8px] border-[1.5px] border-solid border-night-line bg-transparent px-[12px] py-[8px] font-sans text-[0.95rem] leading-none font-semibold text-night-ink max-[1001px]:inline-flex max-[401px]:px-[9px]"
+            variant="ghost"
+            size="sm"
+            className="menu-btn border-night-line lg:hidden max-sm:w-11 max-sm:px-0"
             aria-expanded={open}
             aria-controls="main-nav"
             aria-label="Menu"
             onPress={() => setOpen((o) => !o)}
           >
-            <svg className="menu-icon hidden max-[401px]:block" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 7h16M4 12h16M4 17h16" />
-            </svg>
-            <span className="menu-text max-[401px]:hidden">Menu</span>
-          </AriaButton>
+            <Icon name="menu" size={20} className="menu-icon" />
+            <span className="menu-text max-sm:hidden">Menu</span>
+          </KitButton>
         </div>
       </div>
     </header>

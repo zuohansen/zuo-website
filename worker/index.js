@@ -89,6 +89,8 @@ const OLD_PAGES = {
 // The build's files in /assets/ have a fingerprint of their contents in their names, so a changed file always gets a
 // new name. Browsers may keep them for a year without asking again.
 const IMMUTABLE = "public, max-age=31536000, immutable";
+// The self-hosted fonts keep fixed names (no fingerprint), so they are cached for 30 days rather than for good.
+const FONTS = "public, max-age=2592000";
 
 export default {
   async fetch(request, env, ctx) {
@@ -97,6 +99,9 @@ export default {
     if (path.startsWith("/assets/") && (response.ok || response.status === 304)) {
       response = new Response(response.body, response);
       response.headers.set("Cache-Control", IMMUTABLE);
+    } else if (path.startsWith("/fonts/") && (response.ok || response.status === 304)) {
+      response = new Response(response.body, response);
+      response.headers.set("Cache-Control", FONTS);
     }
     // Staging, the vendors and portal pages, the data addresses and the estimate files must never show up in search
     // results.
@@ -117,6 +122,11 @@ async function route(request, env, ctx) {
     // 301 for page visits; 308 keeps a form post a post.
     const status = request.method === "GET" || request.method === "HEAD" ? 301 : 308;
     return Response.redirect(url.toString(), status);
+  }
+  // The design reference page is for staging and local work only (ENVIRONMENT "staging"); the real site answers 404.
+  // Covers /reference, /reference/, /reference.html and its data file.
+  if (env.ENVIRONMENT !== "staging" && /^\/reference(\/|\.|$)/i.test(url.pathname)) {
+    return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
   }
   const channel = CHANNELS[url.pathname.replace(/\/+$/, "").toLowerCase()];
   if (channel) return Response.redirect(`${url.origin}/?${channel}`, 302);

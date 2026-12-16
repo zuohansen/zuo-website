@@ -19,15 +19,15 @@ const BRING: [string, string][] = [
 
 export default function About() {
   return (
-    <section className="section py-[clamp(64px,9vw,120px)]" id="about" aria-labelledby="about-title">
-      <Wrap className="about-grid grid grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] items-start gap-[clamp(36px,5vw,80px)] max-[901px]:grid-cols-[minmax(0,1fr)]">
-        <div className="about-intro grid min-w-0 gap-[22px]">
+    <section className="section py-16 md:py-24 lg:py-28" id="about" aria-labelledby="about-title">
+      <Wrap className="about-grid grid grid-cols-[minmax(0,1fr)] items-start gap-10 md:gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-20">
+        <div className="about-intro grid min-w-0 gap-5">
           <h2 id="about-title">Run by a landlord who builds AI systems</h2>
-          <p className="lede text-t1 leading-[1.5] text-muted">
+          <p className="lede text-xl leading-normal text-muted">
             Prospect Horizon Properties is run by me, Hansen Zuo. I own rental homes in Toronto and Atlanta and manage them from New York. I've spent my career building software that makes fast, careful decisions at scale.
           </p>
-          <div className="story grid max-w-[62ch] gap-[16px] text-[1.08rem]">
-            <h3 className="mt-[8px]">I'm a landlord too</h3>
+          <div className="story grid max-w-prose gap-4 text-lg">
+            <h3 className="mt-2">I'm a landlord too</h3>
             <p>I've used property managers for my rentals since 2017. They kept problems away from me, and I valued that.</p>
             <p>
               Repairs were the problem. Quotes were passed along with little checking. Three vendors got three-quarters of my repair spending. When a tenant moved out, the house sat empty for 40 days. Once every fee was added up, I paid almost 11% of the rent. The agreement said 8%.
@@ -39,11 +39,11 @@ export default function About() {
         </div>
         <div>
           <h3>What I bring</h3>
-          <ul className="bring mx-0 mt-[16px] mb-0 grid list-none border-b border-solid border-line p-0">
+          <ul className="bring mx-0 mt-4 mb-0 grid list-none border-b border-solid border-line p-0">
             {BRING.map(([title, text]) => (
-              <li key={title} className="grid gap-[4px] border-t border-solid border-line py-[16px]">
-                <b className="font-[650]">{title}</b>
-                <p className="text-[0.98rem] text-muted">{text}</p>
+              <li key={title} className="grid gap-1 border-t border-solid border-line py-4">
+                <b className="font-semibold">{title}</b>
+                <p className="text-base text-muted">{text}</p>
               </li>
             ))}
           </ul>

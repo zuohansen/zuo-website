@@ -1,6 +1,7 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, useMatches } from "react-router";
 import type { Route } from "./+types/root";
 import { POSTHOG_LOADER } from "./lib/posthog-snippet";
+import "./fonts.css";
 import "./app.css";
 
 const POSTHOG_KEY = "phc_khMsPJ73JuxdM8eiqrKekXU2C3fpypFBqDSEwEpiifs2";
@@ -44,12 +45,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
         <link rel="icon" href="/favicon-32.png" type="image/png" sizes="32x32" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-        <link rel="preconnect" href="https://fonts.googleapis.com" />
-        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
-        <link
-          rel="stylesheet"
-          href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&family=Source+Serif+4:opsz,wght@8..60,400..700&display=swap"
-        />
+        <link rel="preload" href="/fonts/public-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
+        <link rel="preload" href="/fonts/source-serif-4-latin-opsz-normal.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
         <Links />
       </head>
       <body>
@@ -68,7 +65,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   return (
     <main className="mx-auto max-w-site px-5 py-24">
-      <h1 className="text-t3">{notFound ? "Page not found" : "Something went wrong"}</h1>
+      <h1 className="text-h2">{notFound ? "Page not found" : "Something went wrong"}</h1>
       <p className="mt-4">
         <a href="/">Go to the home page</a>
       </p>

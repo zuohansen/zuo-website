@@ -4,9 +4,12 @@
 // /api/vendor/estimates), then one notice (POST /api/vendor/estimates/notify) tells Hansen about the whole upload.
 
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
-import { Button as AriaButton, DropZone, FileTrigger, Form, isFileDropItem, type DropItem } from "react-aria-components";
+import { FileTrigger, Form, isFileDropItem, type DropItem } from "react-aria-components";
 import { Button } from "../components/Button";
-import { FormStatus, InputField, TextAreaField } from "../components/fields";
+import { InputField, TextAreaField } from "../components/fields";
+import { Button as ChooseButton } from "../components/kit/Button";
+import { DropZone } from "../components/kit/DropZone";
+import { StatusMessage, type StatusKind } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { mb, subClass, type VendorJob } from "./JobCard";
 
@@ -48,8 +51,9 @@ export function UploadForm({
   const [total, setTotal] = useState("");
   const [note, setNote] = useState("");
   const [status, setStatus] = useState("");
-  const [statusState, setStatusState] = useState<"error" | undefined>();
+  const [statusKind, setStatusKind] = useState<StatusKind>("working");
   const [busy, setBusy] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
   const errId = `a-file-err-${n}`;
   const labelId = useId();
@@ -92,7 +96,7 @@ export function UploadForm({
       return;
     }
     setBusy(true);
-    setStatusState(undefined);
+    setStatusKind("working");
     const ids: number[] = [];
     try {
       for (const [i, file] of chosen.entries()) {
@@ -117,7 +121,7 @@ export function UploadForm({
       await uploaded(ids.length);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
-      setStatusState("error");
+      setStatusKind("error");
       setStatus(ids.length ? `${message} ${ids.length} of ${chosen.length} files went through.` : message);
       if (ids.length) void notify(ids);
     } finally {
@@ -127,13 +131,14 @@ export function UploadForm({
 
   return (
     <Form
-      className="a-upload grid gap-[14px] border-t border-solid border-line pt-[14px]"
+      ref={formRef}
+      className="a-upload grid gap-3.5 border-t border-solid border-line pt-3.5"
       validationBehavior="aria"
       onSubmit={onSubmit}
     >
       <h3 className={subClass}>{hasFiles ? "Add files" : "Upload your estimate"}</h3>
-      <div className="field grid min-w-0 content-start gap-[6px]">
-        <label id={labelId} htmlFor={`a-file-${n}`} className="text-[0.95rem] font-[650]">
+      <div className="field grid min-w-0 content-start gap-1.5">
+        <label id={labelId} htmlFor={`a-file-${n}`} className="text-sm font-semibold">
           Estimate files (PDF, JPG, PNG or HEIC; up to 5 files, 20 MB each)
         </label>
         {/* React Aria adds a hidden button here (one more Tab stop), where a keyboard or screen reader user can
@@ -142,28 +147,26 @@ export function UploadForm({
           aria-labelledby={labelId}
           aria-label="Drop files here"
           onDrop={drop}
-          className="a-drop rounded-[8px] focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-lamp focus-visible:outline-solid drop-target:outline-2 drop-target:outline-offset-3 drop-target:outline-lamp drop-target:outline-solid"
+          className={`a-drop flex-wrap justify-start gap-3 p-4 text-left ${fileErr ? "border-over" : ""}`}
         >
           <FileTrigger acceptedFileTypes={ACCEPT} allowsMultiple onSelect={choose}>
-            <AriaButton
-              id={`a-file-${n}`}
+            <ChooseButton
               ref={chooseRef}
+              id={`a-file-${n}`}
+              variant="quiet"
               aria-labelledby={labelId}
               aria-describedby={errId}
-              className="group flex min-h-[46px] w-full cursor-default items-center gap-[4px] rounded-[8px] border border-solid border-line bg-paper p-[10px] text-left text-ink aria-invalid:border-over"
             >
-              <span className="flex-none rounded-[3px] border border-solid border-ink/55 bg-ink/[0.07] px-[6px] py-px leading-[normal] group-hovered:bg-ink/[0.12]">
-                Choose Files
-              </span>
-              <span className="min-w-0 truncate">{chosenText(files)}</span>
-            </AriaButton>
+              Choose Files
+            </ChooseButton>
           </FileTrigger>
+          <span className="min-w-0 truncate">{chosenText(files)}</span>
         </DropZone>
-        <p className="err text-[0.88rem] text-over" id={errId} hidden={!fileErr}>
+        <StatusMessage kind="error" id={errId} compact>
           {fileErr}
-        </p>
+        </StatusMessage>
       </div>
-      <div className="a-row grid grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)] gap-[14px] max-[561px]:grid-cols-[minmax(0,1fr)]">
+      <div className="a-row grid grid-cols-1 gap-3.5 sm:grid-cols-[minmax(0,0.6fr)_minmax(0,1fr)]">
         <InputField
           id={`a-total-${n}`}
           label="Total price (optional)"
@@ -185,7 +188,7 @@ export function UploadForm({
       <Button variant="lamp" type="submit" className="justify-self-start" isDisabled={busy}>
         {hasFiles ? "Upload more files" : "Upload estimate"}
       </Button>
-      <FormStatus state={statusState}>{status}</FormStatus>
+      <StatusMessage kind={statusKind}>{status}</StatusMessage>
     </Form>
   );
 }

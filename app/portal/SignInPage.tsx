@@ -5,23 +5,22 @@ import { useEffect, useRef, useState, type FormEvent, type MouseEvent, type Reac
 import { flushSync } from "react-dom";
 import { Form, Link as AriaLink } from "react-aria-components";
 import { Button } from "../components/Button";
+import { Card } from "../components/Card";
 import { InputField, SpamTrap } from "../components/fields";
+import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { StatusMessage } from "../components/StatusMessage";
 import { wrapClass } from "../components/Wrap";
 import { track } from "../lib/analytics";
 import { errorCode, firebaseMessage, loadFirebase, startSession, type Firebase, type SessionResult } from "./firebase";
 import {
   PasswordField,
-  PortalFrame,
-  PortalSection,
-  PortalStatus,
   busyClass,
   checkEmail,
   noStatus,
   phoneLinkClass,
   portalCardClass,
-  portalCopyClass,
   portalFormClass,
-  portalH1Class,
+  soloLinkClass,
   type Status,
 } from "./shared";
 
@@ -98,10 +97,10 @@ export function SignInPage({ words }: { words: SignInWords }) {
     }
     if (result.error === "verify") {
       openReset(emailNow.current.trim());
-      setResetStatus({ message: result.message ?? "", state: "info" });
+      setResetStatus({ message: result.message ?? "", kind: "preview" });
       return "verify";
     }
-    setStatus({ message: result.message || "We couldn't sign you in. Please try again.", state: "error" });
+    setStatus({ message: result.message || "We couldn't sign you in. Please try again.", kind: "error" });
     return "error";
   };
 
@@ -127,7 +126,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
           }
         } catch (err) {
           setView("signin");
-          setStatus({ message: firebaseMessage(err), state: "error" });
+          setStatus({ message: firebaseMessage(err), kind: "error" });
           return;
         }
       }
@@ -164,13 +163,13 @@ export function SignInPage({ words }: { words: SignInWords }) {
       return;
     }
     setBusy(true);
-    setStatus({ message: "Signing in…", state: "info" });
+    setStatus({ message: "Signing in…", kind: "working" });
     try {
       const cred = await fb.sdk.signInWithEmailAndPassword(fb.auth, email.trim(), password);
       setPassword("");
       afterSignIn(await startSession(fb, cred.user, portal), "password");
     } catch (err) {
-      setStatus({ message: firebaseMessage(err), state: "error" });
+      setStatus({ message: firebaseMessage(err), kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -195,7 +194,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
         await fb.sdk.signInWithRedirect(fb.auth, provider);
         return;
       }
-      setStatus({ message: firebaseMessage(err), state: "error" });
+      setStatus({ message: firebaseMessage(err), kind: "error" });
     } finally {
       setBusy(false);
     }
@@ -210,7 +209,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
       return;
     }
     setResetBusy(true);
-    setResetStatus({ message: "Sending…", state: "info" });
+    setResetStatus({ message: "Sending…", kind: "working" });
     try {
       const res = await fetch("/api/portal/password-link", {
         method: "POST",
@@ -231,7 +230,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
     } catch (err) {
       setResetStatus({
         message: (err instanceof Error && err.message) || "We couldn't send the link. Check your connection and try again.",
-        state: "error",
+        kind: "error",
       });
     } finally {
       setResetBusy(false);
@@ -243,157 +242,165 @@ export function SignInPage({ words }: { words: SignInWords }) {
     location.replace(location.pathname);
   };
 
-  return (
-    <PortalFrame portal={portal}>
-      <PortalSection id="p-signed-out" titleId="p-title" hidden={view === "home"}>
-        <div className={portalCopyClass}>
-          <h1 id="p-title" className={portalH1Class}>
-            {words.title}
-          </h1>
-          {words.copy}
-        </div>
-        <div className={portalCardClass} id="p-loading" hidden={view !== "loading"}>
-          <p role="status">Checking whether you're signed in…</p>
-        </div>
-        <div className={portalCardClass} id="p-signin" hidden={view !== "signin"}>
-          <Form
-            className={portalFormClass}
-            id="p-password-form"
-            validationBehavior="aria"
-            aria-labelledby="p-title"
-            onSubmit={onSignIn}
-          >
-            <InputField
-              id="p-email"
-              name="email"
-              type="email"
-              label="Email"
-              autoComplete="username"
-              maxLength={200}
-              isRequired
-              value={email}
-              onChange={setEmail}
-              error={emailError}
-              inputRef={emailRef}
-              inputProps={{ autoCapitalize: "off", spellCheck: "false" }}
-            />
-            <PasswordField
-              id="p-password"
-              name="password"
-              label="Password"
-              autoComplete="current-password"
-              isRequired
-              value={password}
-              onChange={setPassword}
-              error={passwordError}
-              inputRef={passwordRef}
-              isDisabledToggle={busy}
-            />
-            <Button variant="lamp" type="submit" className={`btn-wide w-full justify-self-stretch ${busyClass}`} isDisabled={busy}>
-              Sign in
-            </Button>
-          </Form>
-          <p className="or-line flex items-center gap-[12px] text-[0.9rem] text-muted before:flex-1 before:border-t before:border-line before:content-[''] after:flex-1 after:border-t after:border-line after:content-['']">
-            <span>or</span>
-          </p>
-          <Button
-            variant="quiet"
-            type="button"
-            id="p-google"
-            className={`btn-google btn-wide w-full justify-self-stretch gap-[10px] bg-card ${busyClass}`}
-            isDisabled={busy}
-            onPress={onGoogle}
-          >
-            <GoogleLogo />
-            Continue with Google
+  const home = (
+    <section
+      className="portal-home min-h-[calc(100vh-var(--header-h))] bg-paper py-10 md:py-16 text-ink"
+      id="p-signed-in"
+      aria-labelledby="p-greeting"
+      hidden={view !== "home"}
+    >
+      <div className={`wrap ${wrapClass} grid gap-7`} id="p-home">
+        <div className="portal-bar flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h1 id="p-greeting" className="text-h2 leading-tight">
+              {greeting}
+            </h1>
+            <p className="mt-1.5 text-muted [overflow-wrap:anywhere]">
+              Signed in as <span id="p-who">{who}</span>
+            </p>
+          </div>
+          <Button variant="quiet" size="sm" type="button" id="p-sign-out" onPress={onSignOut}>
+            Sign out
           </Button>
-          <PortalStatus id="p-status" status={status} />
-          <p onClickCapture={stayHere}>
-            <AriaLink href="#reset" id="p-forgot" onPress={() => openReset(email.trim())}>
-              Forgot your password, or signing in for the first time?
-            </AriaLink>
-          </p>
         </div>
-        <div className={portalCardClass} id="p-reset" hidden={view !== "reset"}>
-          <h2>Set your password</h2>
-          <p>{words.resetIntro}</p>
-          <Form className={portalFormClass} id="p-reset-form" validationBehavior="aria" onSubmit={onReset}>
-            <InputField
-              id="p-reset-email"
-              name="email"
-              type="email"
-              label="Email"
-              autoComplete="email"
-              maxLength={200}
-              isRequired
-              value={resetEmail}
-              onChange={setResetEmail}
-              error={resetError}
-              inputRef={resetEmailRef}
-              inputProps={{ autoCapitalize: "off", spellCheck: "false" }}
-            />
-            <SpamTrap id="p-website" inputRef={trapRef} />
-            <Button variant="lamp" type="submit" className={`justify-self-start ${busyClass}`} isDisabled={resetBusy}>
-              Email me a link
-            </Button>
-          </Form>
-          <PortalStatus id="p-reset-status" status={resetStatus} />
-          <p onClickCapture={stayHere}>
-            <AriaLink
-              href="#"
-              id="p-back"
-              onPress={() => {
-                flushSync(() => setView("signin"));
-                emailRef.current?.focus();
-              }}
-            >
-              Back to sign-in
-            </AriaLink>
-          </p>
-        </div>
-        <div className={portalCardClass} id="p-reset-done" tabIndex={-1} ref={resetDoneRef} hidden={view !== "reset-done"}>
-          <h2>Check your email</h2>
+        <Card kind="empty" className="portal-empty [&_a]:text-ink" title={words.emptyTitle}>
+          <p>{words.emptyText}</p>
           <p>
-            If that email has an account with us, we sent it a link from accounts@prospecthorizon.properties. The link
-            works once, for 60 minutes.
+            Questions? Text or call{" "}
+            <AriaLink href="sms:+14704704669" className={phoneLinkClass}>
+              (470) 470-4669
+            </AriaLink>
+            .
           </p>
-          <p>It can take a minute to arrive. If you don't see it, check your spam folder.</p>
-        </div>
-      </PortalSection>
+        </Card>
+      </div>
+    </section>
+  );
 
-      <section
-        className="portal-home min-h-[calc(100vh-var(--header-h))] bg-paper py-[clamp(40px,6vw,72px)] text-ink"
-        id="p-signed-in"
-        aria-labelledby="p-greeting"
-        hidden={view !== "home"}
-      >
-        <div className={`wrap ${wrapClass} grid gap-[28px]`} id="p-home">
-            <div className="portal-bar flex flex-wrap items-end justify-between gap-[16px]">
-              <div>
-                <h1 id="p-greeting" className="text-t3 leading-[1.1]">
-                  {greeting}
-                </h1>
-                <p className="mt-[6px] text-muted [overflow-wrap:anywhere]">
-                  Signed in as <span id="p-who">{who}</span>
-                </p>
-              </div>
-              <Button variant="quiet" size="sm" type="button" id="p-sign-out" onPress={onSignOut}>
-                Sign out
-              </Button>
-            </div>
-            <div className="portal-empty grid gap-[10px] rounded-[14px] border border-dashed border-line bg-card p-[clamp(20px,3vw,32px)] [&_a]:text-ink [&_p]:text-muted">
-              <h2 className="text-t2">{words.emptyTitle}</h2>
-              <p>{words.emptyText}</p>
-              <p>
-                Questions? Text or call{" "}
-                <AriaLink href="sms:+14704704669" className={phoneLinkClass}>
-                  (470) 470-4669
-                </AriaLink>
-                .
-              </p>
-            </div>
-        </div>
-      </section>
-    </PortalFrame>
+  return (
+    <NightPage
+      titleId="p-title"
+      sectionId="p-signed-out"
+      hidden={view === "home"}
+      mainProps={{ "data-portal": portal }}
+      after={home}
+    >
+      <div className={nightCopyClass}>
+        <h1 id="p-title" className={nightH1Class}>
+          {words.title}
+        </h1>
+        {words.copy}
+      </div>
+      <Card className={portalCardClass} id="p-loading" hidden={view !== "loading"}>
+        <p role="status">Checking whether you're signed in…</p>
+      </Card>
+      <Card className={portalCardClass} id="p-signin" hidden={view !== "signin"}>
+        <Form
+          className={portalFormClass}
+          id="p-password-form"
+          validationBehavior="aria"
+          aria-labelledby="p-title"
+          onSubmit={onSignIn}
+        >
+          <InputField
+            id="p-email"
+            name="email"
+            type="email"
+            label="Email"
+            autoComplete="username"
+            maxLength={200}
+            isRequired
+            value={email}
+            onChange={setEmail}
+            error={emailError}
+            inputRef={emailRef}
+            inputProps={{ autoCapitalize: "off", spellCheck: "false" }}
+          />
+          <PasswordField
+            id="p-password"
+            name="password"
+            label="Password"
+            autoComplete="current-password"
+            isRequired
+            value={password}
+            onChange={setPassword}
+            error={passwordError}
+            inputRef={passwordRef}
+            isDisabledToggle={busy}
+          />
+          <Button variant="lamp" type="submit" className={`btn-wide w-full justify-self-stretch ${busyClass}`} isDisabled={busy}>
+            Sign in
+          </Button>
+        </Form>
+        <p className="or-line flex items-center gap-3 text-sm text-muted before:flex-1 before:border-t before:border-line before:content-[''] after:flex-1 after:border-t after:border-line after:content-['']">
+          <span>or</span>
+        </p>
+        <Button
+          variant="quiet"
+          type="button"
+          id="p-google"
+          className={`btn-google btn-wide w-full justify-self-stretch gap-2.5 bg-card ${busyClass}`}
+          isDisabled={busy}
+          onPress={onGoogle}
+        >
+          <GoogleLogo />
+          Continue with Google
+        </Button>
+        <StatusMessage id="p-status" kind={status.kind ?? "error"}>
+          {status.message}
+        </StatusMessage>
+        <p onClickCapture={stayHere}>
+          <AriaLink href="#reset" id="p-forgot" className={soloLinkClass} onPress={() => openReset(email.trim())}>
+            Forgot your password, or signing in for the first time?
+          </AriaLink>
+        </p>
+      </Card>
+      <Card className={portalCardClass} id="p-reset" title="Set your password" hidden={view !== "reset"}>
+        <p>{words.resetIntro}</p>
+        <Form className={portalFormClass} id="p-reset-form" validationBehavior="aria" onSubmit={onReset}>
+          <InputField
+            id="p-reset-email"
+            name="email"
+            type="email"
+            label="Email"
+            autoComplete="email"
+            maxLength={200}
+            isRequired
+            value={resetEmail}
+            onChange={setResetEmail}
+            error={resetError}
+            inputRef={resetEmailRef}
+            inputProps={{ autoCapitalize: "off", spellCheck: "false" }}
+          />
+          <SpamTrap id="p-website" inputRef={trapRef} />
+          <Button variant="lamp" type="submit" className={`justify-self-start ${busyClass}`} isDisabled={resetBusy}>
+            Email me a link
+          </Button>
+        </Form>
+        <StatusMessage id="p-reset-status" kind={resetStatus.kind ?? "error"}>
+          {resetStatus.message}
+        </StatusMessage>
+        <p onClickCapture={stayHere}>
+          <AriaLink
+            href="#"
+            id="p-back"
+            className={soloLinkClass}
+            onPress={() => {
+              flushSync(() => setView("signin"));
+              emailRef.current?.focus();
+            }}
+          >
+            Back to sign-in
+          </AriaLink>
+        </p>
+      </Card>
+      <Card className={portalCardClass} id="p-reset-done" title="Check your email" tabIndex={-1} ref={resetDoneRef} hidden={view !== "reset-done"}>
+        <p>
+          If that email has an account with us, we sent it a link from accounts@prospecthorizon.properties. The link
+          works once, for 60 minutes.
+        </p>
+        <p>It can take a minute to arrive. If you don't see it, check your spam folder.</p>
+      </Card>
+    </NightPage>
   );
 }

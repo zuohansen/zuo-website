@@ -9,6 +9,11 @@ import {
 
 const ACCOUNTS_FROM = "Prospect Horizon Properties <accounts@prospecthorizon.properties>";
 const now = () => Math.floor(Date.now() / 1000);
+// "Not signed in" is a normal answer (200 with ok: false), so a signed-out visit logs no error in the browser.
+const signedOut = async (res) => {
+  const body = await res.json();
+  return res.status === 200 && body.ok === false && body.error === "signed_out" && !("email" in body);
+};
 const session = (token, as = "owner", proof) =>
   call("/api/portal/session", { method: "POST", body: { idToken: token, as, ...(proof ? { proof } : {}) } });
 
@@ -148,13 +153,13 @@ describe("A. Sign-in and sessions", () => {
     const out = await call("/api/portal/sign-out", { method: "POST", cookie });
     expect(out.headers.get("Set-Cookie")).toBe("ph_portal=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0");
     expect((await env.DB.prepare("SELECT count(*) AS n FROM portal_sessions").first()).n).toBe(0);
-    expect((await call("/api/portal/me", { cookie })).status).toBe(401);
+    expect(await signedOut(await call("/api/portal/me", { cookie }))).toBe(true);
   });
 
   it("A8. a session past its 30 days is refused", async () => {
     const cookie = await signInOwner();
     await env.DB.prepare("UPDATE portal_sessions SET expires_at = ?").bind(new Date(Date.now() - 1000).toISOString()).run();
-    expect((await call("/api/portal/me", { cookie })).status).toBe(401);
+    expect(await signedOut(await call("/api/portal/me", { cookie }))).toBe(true);
   });
 
   it("A9. posts from another site are refused", async () => {
@@ -186,9 +191,9 @@ describe("A. Sign-in and sessions", () => {
 });
 
 describe("F. Security and privacy", () => {
-  it("F3. who-am-I answers 401 without a session or with a made-up cookie", async () => {
-    expect((await call("/api/portal/me")).status).toBe(401);
-    expect((await call("/api/portal/me", { cookie: `ph_portal=${"A".repeat(43)}` })).status).toBe(401);
+  it("F3. who-am-I answers signed-out (200, so no console error) without a session or with a made-up cookie", async () => {
+    expect(await signedOut(await call("/api/portal/me"))).toBe(true);
+    expect(await signedOut(await call("/api/portal/me", { cookie: `ph_portal=${"A".repeat(43)}` }))).toBe(true);
   });
 
   it("F4. the portal pages and addresses tell search engines not to list them", async () => {

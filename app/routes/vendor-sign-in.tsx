@@ -6,10 +6,13 @@ import { Form } from "react-aria-components";
 import type { Route } from "./+types/vendor-sign-in";
 import type { PageHandle } from "../root";
 import { Button } from "../components/Button";
-import { FormStatus, InputField, PreviewNote, SpamTrap, formCardClass } from "../components/fields";
+import { InputField, PreviewNote, SpamTrap, formCardClass } from "../components/fields";
+import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { Card } from "../components/Card";
+import { StatusMessage, type StatusKind } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { canSend } from "../lib/env";
-import { VENDOR_ANALYTICS, VendorShell, contactCopyClass, emailShape, vendorH1Class } from "../vendor-account/shared";
+import { VENDOR_ANALYTICS, emailShape } from "../vendor-account/shared";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Sign in to your vendor page · Prospect Horizon Properties" },
@@ -26,7 +29,7 @@ export default function VendorSignIn() {
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
-  const [statusState, setStatusState] = useState<"error" | undefined>();
+  const [statusKind, setStatusKind] = useState<StatusKind>("working");
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const pageLoaded = useRef(0);
@@ -58,10 +61,12 @@ export default function VendorSignIn() {
       return;
     }
     if (!live) {
+      setStatusKind("preview");
       setStatus("This preview isn't connected, so nothing was sent.");
       return;
     }
     setBusy(true);
+    setStatusKind("working");
     setStatus("Sending…");
     try {
       const res = await fetch("/api/vendor/sign-in", {
@@ -73,7 +78,7 @@ export default function VendorSignIn() {
       setDone(true);
       track("vendor_sign_in_requested", {});
     } catch {
-      setStatusState("error");
+      setStatusKind("error");
       setStatus("We couldn't send the link. Check your connection and try again.");
     } finally {
       setBusy(false);
@@ -81,9 +86,9 @@ export default function VendorSignIn() {
   };
 
   return (
-    <VendorShell titleId="s-title">
-      <div className={contactCopyClass}>
-        <h1 id="s-title" className={vendorH1Class}>Sign in to your vendor page</h1>
+    <NightPage titleId="s-title">
+      <div className={nightCopyClass}>
+        <h1 id="s-title" className={nightH1Class}>Sign in to your vendor page</h1>
         <p>Enter the email you used when you sent your times. We'll email you a link that signs you in. There's no password to remember.</p>
         <p>
           Haven't sent your times yet? <a href="/vendors">Send your times for a job</a>.
@@ -119,15 +124,14 @@ export default function VendorSignIn() {
         <Button variant="lamp" type="submit" className="justify-self-start" isDisabled={busy}>
           Email me a link
         </Button>
-        <FormStatus id="s-status" state={statusState}>{status}</FormStatus>
+        <StatusMessage id="s-status" kind={statusKind}>{status}</StatusMessage>
       </Form>
       {done ? (
-        <div className={`lead-form s-done ${formCardClass} focus:outline-none`} id="s-done" tabIndex={-1} ref={doneRef}>
-          <h2 className="text-t2">Check your email</h2>
+        <Card className="lead-form s-done focus:outline-none" id="s-done" tabIndex={-1} ref={doneRef} title="Check your email">
           <p>If we have that email address, we sent it a link. The link works once, for 30 minutes.</p>
           <p>It can take a minute to arrive. If you don't see it, check your spam folder.</p>
-        </div>
+        </Card>
       ) : null}
-    </VendorShell>
+    </NightPage>
   );
 }

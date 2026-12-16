@@ -22,13 +22,11 @@ const STEPS = [
 ] as const;
 
 // Each step's number is a navy disc (a CSS counter), joined to the next step by a line: across on wide screens,
-// down the left side at 960px and below.
+// down the left side below 1024px.
 const step = [
-  "relative grid min-w-0 content-start gap-[10px] [counter-increment:step]",
-  "before:relative before:z-1 before:grid before:size-[40px] before:place-items-center before:rounded-full before:bg-night before:font-sans before:text-[1rem] before:leading-none before:font-[650] before:text-lamp before:shadow-[0_0_0_1px_var(--line)] before:content-[counter(step)]",
-  "after:absolute after:top-[20px] after:right-[-16px] after:left-[48px] after:h-[1.5px] after:bg-line after:content-[''] last:after:hidden",
-  "max-[961px]:grid-cols-[40px_minmax(0,1fr)] max-[961px]:gap-x-[18px] max-[961px]:gap-y-[6px] max-[961px]:before:row-span-2",
-  "max-[961px]:after:top-[48px] max-[961px]:after:right-auto max-[961px]:after:bottom-[-24px] max-[961px]:after:left-[19px] max-[961px]:after:h-auto max-[961px]:after:w-[1.5px]",
+  "relative grid min-w-0 grid-cols-[auto_minmax(0,1fr)] content-start gap-x-4 gap-y-1.5 [counter-increment:step] lg:grid-cols-1 lg:gap-y-2.5",
+  "before:relative before:z-1 before:row-span-2 before:grid before:size-10 before:place-items-center before:rounded-full before:bg-night before:font-sans before:text-base before:leading-none before:font-semibold before:text-lamp before:ring-1 before:ring-line before:content-[counter(step)] lg:before:row-span-1",
+  "after:absolute after:top-12 after:-bottom-6 after:left-5 after:w-0.5 after:-translate-x-1/2 after:bg-line after:content-[''] last:after:hidden lg:after:top-5 lg:after:-right-4 lg:after:bottom-auto lg:after:left-12 lg:after:h-0.5 lg:after:w-auto lg:after:translate-x-0 lg:after:-translate-y-1/2",
 ].join(" ");
 
 /** How it works: from a tenant's text to a finished job, in five steps. */
@@ -43,11 +41,11 @@ export default function How() {
             text.
           </p>
         </div>
-        <ol className="steps mx-0 mt-[clamp(32px,4vw,56px)] mb-0 grid list-none grid-cols-[repeat(5,minmax(0,1fr))] gap-[24px] p-0 [counter-reset:step] max-[961px]:max-w-[40rem] max-[961px]:grid-cols-[minmax(0,1fr)] max-[961px]:gap-[28px]">
+        <ol className="steps mx-0 mt-8 mb-0 grid max-w-2xl list-none grid-cols-1 gap-7 p-0 [counter-reset:step] md:mt-12 lg:max-w-none lg:grid-cols-5 lg:gap-6">
           {STEPS.map(([title, text]) => (
             <li key={title} className={step}>
-              <h3 className="text-[1.1rem]">{title}</h3>
-              <p className="text-[0.98rem] text-muted">{text}</p>
+              <h3 className="text-lg">{title}</h3>
+              <p className="text-muted">{text}</p>
             </li>
           ))}
         </ol>

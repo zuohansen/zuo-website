@@ -1,8 +1,6 @@
 import type { Route } from "./+types/vendors";
 import type { PageHandle } from "../root";
-import { SimpleHeader } from "../components/SiteHeader";
-import { SiteFooter } from "../components/SiteFooter";
-import { wrapClass } from "../components/Wrap";
+import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
 import { VendorForm } from "../vendors/VendorForm";
 
 // /vendors: vendors send the times they could come on site for an estimate. The night contact layout from the
@@ -56,36 +54,25 @@ export const handle: PageHandle = {
 
 export default function Vendors() {
   return (
-    <>
-      <SimpleHeader />
-      <main>
-        <section
-          className="contact vendors min-h-[calc(100vh-var(--header-h))] bg-night py-[clamp(64px,9vw,120px)] text-night-ink"
-          aria-labelledby="v-title"
-        >
-          <div className={`wrap ${wrapClass} form-wrap grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-start gap-[clamp(28px,5vw,72px)] max-[881px]:grid-cols-[minmax(0,1fr)]`}>
-            <div className="contact-copy grid min-w-0 gap-[18px]">
-              <h1 id="v-title" className="text-t3 leading-[1.1]">Send your times for an on-site estimate</h1>
-              <p className="text-t1 leading-[1.5] text-night-muted">
-                Tell us about your business, pick the job, and tap every 2-hour window you could arrive. We match your times with the tenants' schedule and confirm one visit with you.
-              </p>
-              <div className="next mt-[8px] grid gap-[10px]">
-                <h2 className="font-sans text-[1.05rem] font-[650] tracking-normal">What happens next</h2>
-                <ol className="next-steps m-0 grid list-decimal gap-[6px] pl-[1.3em] text-night-muted">
-                  <li>We check your times against the tenants' schedule.</li>
-                  <li>We confirm one visit with you, with the street address if you don't have it yet.</li>
-                  <li>You inspect the job and upload a written, itemized estimate on your vendor page.</li>
-                </ol>
-              </div>
-              <p className="text-t1 leading-[1.5] text-night-muted">
-                Already sent your times? <a className="text-lamp" href="/vendors/sign-in">Sign in to your vendor page</a>.
-              </p>
-            </div>
-            <VendorForm />
-          </div>
-        </section>
-      </main>
-      <SiteFooter variant="vendors" />
-    </>
+    <NightPage titleId="v-title">
+      <div className={nightCopyClass}>
+        <h1 id="v-title" className={nightH1Class}>Send your times for an on-site estimate</h1>
+        <p>
+          Tell us about your business, pick the job, and tap every 2-hour window you could arrive. We match your times with the tenants' schedule and confirm one visit with you.
+        </p>
+        <div className="next mt-2 grid gap-2.5">
+          <h2 className="font-sans text-lg font-semibold tracking-normal">What happens next</h2>
+          <ol className="next-steps m-0 grid list-decimal gap-1.5 pl-5 text-night-muted">
+            <li>We check your times against the tenants' schedule.</li>
+            <li>We confirm one visit with you, with the street address if you don't have it yet.</li>
+            <li>You inspect the job and upload a written, itemized estimate on your vendor page.</li>
+          </ol>
+        </div>
+        <p>
+          Already sent your times? <a href="/vendors/sign-in">Sign in to your vendor page</a>.
+        </p>
+      </div>
+      <VendorForm />
+    </NightPage>
   );
 }

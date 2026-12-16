@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Form } from "react-aria-components";
 import { Button } from "../components/Button";
-import { Wrap } from "../components/Wrap";
+import { Link } from "../components/kit/Link";
+import { NightSection, nightCopyClass } from "../components/NightPage";
 import {
   FieldRow,
   Fieldset,
@@ -157,102 +158,97 @@ export default function Contact() {
   }, []);
 
   return (
-    <section className="contact bg-night py-[clamp(64px,9vw,120px)] text-night-ink" id="contact" aria-labelledby="contact-title">
-      <Wrap className="form-wrap grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-start gap-[clamp(28px,5vw,72px)] max-[881px]:grid-cols-[minmax(0,1fr)]">
-        <div className="contact-copy grid min-w-0 gap-[18px]">
-          <h2 id="contact-title">Tell us about your property</h2>
-          <p className="text-t1 leading-[1.5] text-night-muted">
-            Share a few details, and we'll get in touch about what Prospect Horizon Properties would do for your rental.
-          </p>
-          <p className="contact-phone text-t0 leading-[1.5] text-night-ink">
-            Prefer to talk? Text or call{" "}
-            <a
-              href={PHONE_HREF}
-              className="whitespace-nowrap font-[650] text-lamp no-underline hover:text-lamp-hover hover:underline"
-            >
-              {PHONE_TEXT}
-            </a>
-            .
-          </p>
-          <div className="next mt-[8px] grid gap-[10px]">
-            <h3 className="text-[1.05rem]">What happens next</h3>
-            <ol className="next-steps m-0 grid list-decimal gap-[6px] pl-[1.3em] text-night-muted">
-              <li>We look at your property and how it's managed today.</li>
-              <li>We get in touch to talk it through.</li>
-              <li>If it's a fit, we send you an agreement to review.</li>
-            </ol>
-          </div>
+    <NightSection id="contact" titleId="contact-title" split="lg">
+      <div className={nightCopyClass}>
+        <h2 id="contact-title">Tell us about your property</h2>
+        <p>
+          Share a few details, and we'll get in touch about what Prospect Horizon Properties would do for your rental.
+        </p>
+        <p className="contact-phone text-base! text-night-ink!">
+          Prefer to talk? Text or call{" "}
+          <Link href={PHONE_HREF} variant="lamp" className="-my-2.5 inline-flex min-h-11 items-center whitespace-nowrap font-semibold">
+            {PHONE_TEXT}
+          </Link>
+          .
+        </p>
+        <div className="next mt-2 grid gap-2.5">
+          <h3 className="text-lg">What happens next</h3>
+          <ol className="next-steps m-0 grid list-decimal gap-1.5 pl-5 text-night-muted">
+            <li>We look at your property and how it's managed today.</li>
+            <li>We get in touch to talk it through.</li>
+            <li>If it's a fit, we send you an agreement to review.</li>
+          </ol>
         </div>
-        <Form
-          className={`lead-form ${formCardClass}`}
-          id="c-form"
-          aria-labelledby="contact-title"
-          validationBehavior="aria"
-          onSubmit={onSubmit}
-          ref={formRef}
-        >
-          {live ? null : (
-            <PreviewNote id="c-preview">
-              Preview: this form checks your details, but it isn't connected yet, so nothing is sent.
-            </PreviewNote>
-          )}
-          <FieldRow cols={2}>
-            <InputField id="c-first" label="First name" autoComplete="given-name" isRequired {...bind("first_name")} />
-            <InputField id="c-last" label="Last name" autoComplete="family-name" isRequired {...bind("last_name")} />
-          </FieldRow>
-          <Fieldset legend="Property address">
-            <InputField id="c-street" label="Street address" autoComplete="address-line1" isRequired {...bind("street")} />
-            <InputField id="c-unit" label="Unit or apartment" labelNote="(optional)" autoComplete="address-line2" {...bind("unit")} />
-            <FieldRow cols={3}>
-              <InputField id="c-city" label="City" autoComplete="address-level2" isRequired {...bind("city")} />
-              <InputField id="c-state" label="State" autoComplete="address-level1" maxLength={20} isRequired {...bind("state")} />
-              <InputField
-                id="c-zip"
-                label="ZIP code"
-                autoComplete="postal-code"
-                inputMode="numeric"
-                maxLength={10}
-                isRequired
-                {...bind("zip")}
-              />
-            </FieldRow>
-          </Fieldset>
-          <FieldRow cols={2}>
-            <InputField id="c-email" label="Email" type="email" autoComplete="email" isRequired {...bind("email")} />
-            <InputField id="c-phone" label="Phone" type="tel" autoComplete="tel" isRequired {...bind("phone")} />
-          </FieldRow>
-          <FieldRow cols={2}>
-            <SelectField
-              id="c-units"
-              name="units"
-              label="Number of units"
-              labelNote="(optional)"
-              placeholder="Choose"
-              options={UNIT_OPTIONS}
-              value={units}
-              onChange={setUnits}
+      </div>
+      <Form
+        className={`lead-form ${formCardClass}`}
+        id="c-form"
+        aria-labelledby="contact-title"
+        validationBehavior="aria"
+        onSubmit={onSubmit}
+        ref={formRef}
+      >
+        {live ? null : (
+          <PreviewNote id="c-preview">
+            Preview: this form checks your details, but it isn't connected yet, so nothing is sent.
+          </PreviewNote>
+        )}
+        <FieldRow cols={2}>
+          <InputField id="c-first" label="First name" autoComplete="given-name" isRequired {...bind("first_name")} />
+          <InputField id="c-last" label="Last name" autoComplete="family-name" isRequired {...bind("last_name")} />
+        </FieldRow>
+        <Fieldset legend="Property address">
+          <InputField id="c-street" label="Street address" autoComplete="address-line1" isRequired {...bind("street")} />
+          <InputField id="c-unit" label="Unit or apartment" labelNote="(optional)" autoComplete="address-line2" {...bind("unit")} />
+          <FieldRow cols={3}>
+            <InputField id="c-city" label="City" autoComplete="address-level2" isRequired {...bind("city")} />
+            <InputField id="c-state" label="State" autoComplete="address-level1" maxLength={20} isRequired {...bind("state")} />
+            <InputField
+              id="c-zip"
+              label="ZIP code"
+              autoComplete="postal-code"
+              inputMode="numeric"
+              maxLength={10}
+              isRequired
+              {...bind("zip")}
             />
           </FieldRow>
-          <TextAreaField
-            id="c-notes"
-            label="Anything else we should know?"
+        </Fieldset>
+        <FieldRow cols={2}>
+          <InputField id="c-email" label="Email" type="email" autoComplete="email" isRequired {...bind("email")} />
+          <InputField id="c-phone" label="Phone" type="tel" autoComplete="tel" isRequired {...bind("phone")} />
+        </FieldRow>
+        <FieldRow cols={2}>
+          <SelectField
+            id="c-units"
+            name="units"
+            label="Number of units"
             labelNote="(optional)"
-            name="notes"
-            maxLength={2000}
-            value={values.notes}
-            onChange={(v) => setValues((s) => ({ ...s, notes: v }))}
-            textAreaProps={{ rows: 3 }}
+            placeholder="Choose"
+            options={UNIT_OPTIONS}
+            value={units}
+            onChange={setUnits}
           />
-          <SpamTrap id="c-website" />
-          <PrivacyNote>We use these details only to get in touch about your property, and we delete them whenever you ask.</PrivacyNote>
-          <Button type="submit" variant="lamp" trackCta isDisabled={sending} className="justify-self-start">
-            Send
-          </Button>
-          <FormStatus id="c-status" state={status.state}>
-            {status.text}
-          </FormStatus>
-        </Form>
-      </Wrap>
-    </section>
+        </FieldRow>
+        <TextAreaField
+          id="c-notes"
+          label="Anything else we should know?"
+          labelNote="(optional)"
+          name="notes"
+          maxLength={2000}
+          value={values.notes}
+          onChange={(v) => setValues((s) => ({ ...s, notes: v }))}
+          textAreaProps={{ rows: 3 }}
+        />
+        <SpamTrap id="c-website" />
+        <PrivacyNote>We use these details only to get in touch about your property, and we delete them whenever you ask.</PrivacyNote>
+        <Button type="submit" variant="lamp" trackCta isDisabled={sending} className="justify-self-start">
+          Send
+        </Button>
+        <FormStatus id="c-status" state={status.state}>
+          {status.text}
+        </FormStatus>
+      </Form>
+    </NightSection>
   );
 }

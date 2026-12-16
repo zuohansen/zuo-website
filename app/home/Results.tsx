@@ -1,24 +1,25 @@
 import type { CSSProperties, ReactNode } from "react";
+import { Card } from "../components/Card";
 import { Wrap } from "../components/Wrap";
 import { sectionClass, sectionHeadClass } from "./styles";
 
 // The small product views on each card (decorative: the card's text says the same).
 const demo =
-  "demo grid min-h-[172px] content-center gap-[8px] rounded-[10px] bg-tint p-[16px] text-[0.86rem] leading-[1.4]";
+  "demo grid min-h-44 content-center gap-2 rounded-lg bg-tint p-4 text-sm leading-snug";
 const demoHead =
-  "demo-head flex justify-between gap-[12px] text-[0.78rem] font-[650] text-muted [&>span:last-child]:flex-none [&>span:last-child]:whitespace-nowrap";
-const bubble = "b max-w-[88%] px-[10px] py-[7px]";
-const theirs = `${bubble} justify-self-start rounded-[12px_12px_12px_4px] bg-card`;
-const mine = `${bubble} mine justify-self-end rounded-[12px_12px_4px_12px] bg-night text-night-ink`;
+  "demo-head flex justify-between gap-3 text-xs font-semibold text-muted [&>span:last-child]:flex-none [&>span:last-child]:whitespace-nowrap";
+const bubble = "b max-w-[88%] px-2.5 py-2";
+const theirs = `${bubble} justify-self-start rounded-xl rounded-bl-sm bg-card`;
+const mine = `${bubble} mine justify-self-end rounded-xl rounded-br-sm bg-night text-night-ink`;
 
 function QuoteRow({ letter, w, price, best }: { letter: string; w: string; price: string; best?: boolean }) {
   return (
     <div
-      className={`qrow grid grid-cols-[1.1rem_minmax(0,1fr)_4.4rem] items-center gap-[10px] tabular-nums${best ? " best" : ""}`}
+      className={`qrow grid grid-cols-[1.25rem_minmax(0,1fr)_4.5rem] items-center gap-2.5 tabular-nums${best ? " best" : ""}`}
     >
       <span>{letter}</span>
       <i
-        className={`relative block h-[8px] overflow-hidden rounded-[4px] bg-line after:absolute after:inset-y-0 after:left-0 after:w-(--w) after:rounded-[4px] after:content-[''] ${best ? "after:bg-save" : "after:bg-muted"}`}
+        className={`relative block h-2 overflow-hidden rounded-sm bg-line after:absolute after:inset-y-0 after:left-0 after:w-(--w) after:rounded-sm after:content-[''] ${best ? "after:bg-save" : "after:bg-muted"}`}
         style={{ "--w": w } as CSSProperties}
       />
       <b className={`text-right${best ? " text-save" : ""}`}>{price}</b>
@@ -29,29 +30,29 @@ function QuoteRow({ letter, w, price, best }: { letter: string; w: string; price
 function LedgerRow({ term, value, keep }: { term: string; value: string; keep?: boolean }) {
   return (
     <div
-      className={`flex justify-between gap-[12px] py-[4px] tabular-nums ${keep ? "keep border-b-0" : "border-b border-dashed border-line"}`}
+      className={`flex justify-between gap-3 py-1 tabular-nums ${keep ? "keep border-b-0" : "border-b border-dashed border-line"}`}
     >
-      <dt className={keep ? "font-[650] text-ink" : "text-muted"}>{term}</dt>
-      <dd className={`m-0 font-[650]${keep ? " text-save" : ""}`}>{value}</dd>
+      <dt className={keep ? "font-semibold text-ink" : "text-muted"}>{term}</dt>
+      <dd className={`m-0 font-semibold${keep ? " text-save" : ""}`}>{value}</dd>
     </div>
   );
 }
 
 function Outcome({ view, title, text, metric, metricText }: { view: ReactNode; title: string; text: string; metric: string; metricText: string }) {
   return (
-    <article className="outcome grid min-w-0 grid-rows-[auto_1fr_auto] gap-[18px] rounded-[14px] border border-line bg-card p-[22px]">
+    <Card as="article" className="outcome grid-rows-[auto_1fr_auto] border border-line">
       <div className={demo} aria-hidden="true">
         {view}
       </div>
-      <div className="outcome-body grid content-start gap-[6px]">
+      <div className="outcome-body grid content-start gap-1.5">
         <h3>{title}</h3>
         <p className="text-muted">{text}</p>
       </div>
-      <p className="metric flex items-baseline gap-[14px] border-t border-line pt-[16px] text-[0.95rem] leading-[1.4] text-muted">
-        <b className="flex-none font-serif text-[2.3rem] leading-none font-semibold text-ink">{metric}</b>
+      <p className="metric flex items-baseline gap-3.5 border-t border-line pt-4 text-base leading-snug text-muted">
+        <b className="flex-none font-serif text-4xl leading-none font-semibold text-ink">{metric}</b>
         <span>{metricText}</span>
       </p>
-    </article>
+    </Card>
   );
 }
 
@@ -63,7 +64,7 @@ export default function Results() {
         <div className={sectionHeadClass}>
           <h2 id="results-title">What you get</h2>
         </div>
-        <div className="outcomes mt-[clamp(32px,4vw,56px)] grid grid-cols-[repeat(2,minmax(0,1fr))] gap-[20px] max-[761px]:grid-cols-[minmax(0,1fr)]">
+        <div className="outcomes mt-8 grid grid-cols-1 gap-5 md:mt-12 md:grid-cols-2">
           <Outcome
             view={
               <>
@@ -112,7 +113,7 @@ export default function Results() {
                   Hansen recommends quote A: $1,150, which is $204 under the benchmark. Reply YES to approve.
                 </p>
                 <p className={mine}>YES</p>
-                <p className="demo-note justify-self-center text-[0.78rem] text-muted">
+                <p className="demo-note justify-self-center text-xs text-muted">
                   Approved. The plumber is booked for Wednesday at 1 PM.
                 </p>
               </>
@@ -144,7 +145,7 @@ export default function Results() {
             metricText="split of every dollar we save you"
           />
         </div>
-        <p className="terms-note mt-[20px] text-[0.92rem] text-muted">
+        <p className="terms-note mt-5 text-sm text-muted">
           Prospect Horizon Properties is new, so these are the terms we commit to, not results from past customers. The
           examples are illustrations.
         </p>

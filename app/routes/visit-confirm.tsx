@@ -4,10 +4,13 @@
 // The Worker checks the link first (an unknown, expired or used link answers 404), then serves this page with its
 // data (see `confirmView` in worker/index.js); the same page shows the post's answers.
 
-import { Form, Label, Radio, RadioGroup, TextArea, TextField } from "react-aria-components";
+import { Form } from "react-aria-components";
 import type { Route } from "./+types/visit-confirm";
 import type { PageHandle } from "../root";
-import { LampButton, MiniPage } from "../worker-pages/MiniPage";
+import { Button } from "../components/Button";
+import { TextAreaField } from "../components/fields";
+import { Radio, RadioGroup } from "../components/kit/RadioGroup";
+import { MiniPage } from "../worker-pages/MiniPage";
 import { type ConfirmData, SITE_NAME, usePageData } from "../worker-pages/page-data";
 
 export const meta: Route.MetaFunction = () => [
@@ -82,34 +85,26 @@ function PickTime({ data }: { data: Extract<ConfirmData, { view: "pick" }> }) {
       ) : null}
       <Form method="post" action="/api/visits/confirm">
         <input type="hidden" name="t" value={data.t} />
-        <RadioGroup name="start" defaultValue={data.selected} className="mb-4 grid min-w-0 gap-2">
-          <Label className="-mb-0.5 text-[1rem] font-[650]">Pick the visit time</Label>
+        <RadioGroup name="start" label="Pick the visit time" defaultValue={data.selected} className="mb-4">
           {data.options.map((o) => (
-            <Radio
-              key={o.start}
-              value={o.start}
-              className="group flex cursor-pointer items-center gap-2.5 rounded-lg border border-line px-3 py-2.5"
-            >
-              <span
-                aria-hidden="true"
-                className="mr-[3px] ml-[5px] grid size-[13px] shrink-0 place-items-center rounded-full border border-muted bg-card group-selected:border-lamp group-focus-visible:outline-2 group-focus-visible:outline-offset-2 group-focus-visible:outline-lamp"
-              >
-                <span className="hidden size-[7px] rounded-full bg-lamp group-selected:block" />
-              </span>
+            <Radio key={o.start} value={o.start} className="rounded-lg border border-line px-3">
               {o.label}
             </Radio>
           ))}
         </RadioGroup>
-        <TextField name="comment" maxLength={data.maxNote} className="mb-4 grid min-w-0 content-start gap-1.5">
-          <Label className="text-[0.95rem] font-[650]">Note to {data.contact} (optional)</Label>
-          <TextArea
-            id="comment"
-            rows={4}
-            placeholder="Added to the confirmation email, after the line that confirms the visit."
-            className="min-h-[88px] w-full resize-y rounded-lg border border-line bg-paper px-3 py-2.5 text-ink"
-          />
-        </TextField>
-        <LampButton>Confirm and email {data.contact}</LampButton>
+        <TextAreaField
+          name="comment"
+          maxLength={data.maxNote}
+          className="mb-4"
+          label={`Note to ${data.contact}`}
+          labelNote="(optional)"
+          textAreaProps={{
+            id: "comment",
+            rows: 4,
+            placeholder: "Added to the confirmation email, after the line that confirms the visit.",
+          }}
+        />
+        <Button type="submit">Confirm and email {data.contact}</Button>
       </Form>
     </MiniPage>
   );

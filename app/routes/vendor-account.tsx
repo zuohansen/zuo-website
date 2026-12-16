@@ -6,10 +6,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Route } from "./+types/vendor-account";
 import type { PageHandle } from "../root";
 import { Button, LinkButton } from "../components/Button";
-import { formCardClass } from "../components/fields";
+import { Card } from "../components/Card";
+import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { StatusMessage } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { JobCard, type VendorJob } from "../vendor-account/JobCard";
-import { VENDOR_ANALYTICS, VendorShell, contactCopyClass, vendorH1Class } from "../vendor-account/shared";
+import { VENDOR_ANALYTICS } from "../vendor-account/shared";
 
 export const meta: Route.MetaFunction = () => [
   { title: "Your vendor page · Prospect Horizon Properties" },
@@ -97,9 +99,9 @@ export default function VendorAccount() {
   };
 
   return (
-    <VendorShell titleId="a-title">
-      <div className={contactCopyClass}>
-        <h1 id="a-title" className={vendorH1Class}>Your vendor page</h1>
+    <NightPage titleId="a-title">
+      <div className={nightCopyClass}>
+        <h1 id="a-title" className={nightH1Class}>Your vendor page</h1>
         {who ? <p id="a-who">{`Signed in as ${who.business_name} (${who.email}).`}</p> : null}
         <p>After your visit, upload your written estimate under the job. A PDF works best. Photos of a paper estimate work too.</p>
         <p>
@@ -111,21 +113,20 @@ export default function VendorAccount() {
           </Button>
         ) : null}
       </div>
-      <div className="a-jobs v-account grid min-w-0 gap-[20px]" id="a-jobs" aria-live="polite">
+      <div className="a-jobs v-account grid min-w-0 gap-5" id="a-jobs" aria-live="polite">
         {view.kind === "loading" ? (
-          <div className={`lead-form ${formCardClass}`}>
-            <p id="a-loading">Loading your jobs…</p>
-          </div>
+          <Card className="lead-form">
+            <StatusMessage kind="working" id="a-loading">Loading your jobs…</StatusMessage>
+          </Card>
         ) : view.kind === "message" ? (
-          <div className={`lead-form ${formCardClass}`}>
-            <h2>{view.heading}</h2>
+          <Card className="lead-form" title={view.heading}>
             <p>{view.text}</p>
             {view.link ? (
               <p>
                 <LinkButton variant="lamp" href={view.link[0]}>{view.link[1]}</LinkButton>
               </p>
             ) : null}
-          </div>
+          </Card>
         ) : (
           view.jobs.map((job, i) => (
             <JobCard
@@ -139,6 +140,6 @@ export default function VendorAccount() {
           ))
         )}
       </div>
-    </VendorShell>
+    </NightPage>
   );
 }

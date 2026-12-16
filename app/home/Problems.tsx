@@ -27,10 +27,10 @@ const ROWS = [
   },
 ];
 
-// Below 760px the table becomes stacked cards: each cell shows its column name (data-label) above it.
+// Below 768px the table becomes stacked cards: each cell shows its column name (data-label) above it.
 const cell =
-  "pt-[24px] pr-[24px] pb-[24px] pl-0 border-b border-line text-left align-top max-[761px]:block max-[761px]:w-auto max-[761px]:p-0 max-[761px]:border-0";
-const td = `${cell} max-[761px]:mt-[12px] max-[761px]:before:block max-[761px]:before:mb-[2px] max-[761px]:before:text-[0.82rem] max-[761px]:before:font-[650] max-[761px]:before:text-muted max-[761px]:before:content-[attr(data-label)]`;
+  "block p-0 text-left align-top md:table-cell md:border-b md:border-line md:py-6 md:pr-6 md:pl-0";
+const td = `${cell} mt-3 before:mb-0.5 before:block before:text-sm before:font-semibold before:text-muted before:content-[attr(data-label)] md:mt-0 md:before:hidden`;
 
 /** What we fix: one row per problem, what our founder saw, and what Prospect Horizon Properties does. */
 export default function Problems() {
@@ -44,40 +44,40 @@ export default function Problems() {
             Prospect Horizon Properties does about it.
           </p>
         </div>
-        <table className="fix-table mt-[clamp(32px,4vw,56px)] w-full border-collapse max-[761px]:block max-[761px]:w-auto">
-          <thead className="max-[761px]:absolute max-[761px]:h-px max-[761px]:w-px max-[761px]:overflow-hidden max-[761px]:[clip:rect(0_0_0_0)]">
-            <tr className="max-[761px]:block">
+        <table className="fix-table mt-8 block w-auto border-collapse md:mt-12 md:table md:w-full">
+          <thead className="sr-only md:not-sr-only md:table-header-group">
+            <tr className="block md:table-row">
               {["The problem", SEEN, DOES].map((h) => (
                 <th
                   key={h}
                   scope="col"
-                  className="border-b-2 border-ink pt-0 pr-[24px] pb-[14px] pl-0 text-left text-[0.9rem] font-[650] text-muted max-[761px]:block"
+                  className="block border-b-2 border-ink pt-0 pr-6 pb-3.5 pl-0 text-left text-sm font-semibold text-muted md:table-cell"
                 >
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="max-[761px]:block max-[761px]:w-auto">
+          <tbody className="block md:table-row-group">
             {ROWS.map((r) => (
-              <tr key={r.problem} className="max-[761px]:block max-[761px]:w-auto max-[761px]:border-b max-[761px]:border-line max-[761px]:py-[22px]">
+              <tr key={r.problem} className="block border-b border-line py-5 md:table-row md:border-b-0 md:py-0">
                 <th
                   scope="row"
-                  className={`${cell} w-[28%] font-serif text-[1.4rem] leading-[1.25] font-semibold`}
+                  className={`${cell} font-serif text-2xl leading-tight font-semibold md:w-3/10`}
                 >
                   {r.problem}
                 </th>
-                <td className={`seen ${td} w-[34%] text-[0.97rem] text-muted`} data-label={SEEN}>
+                <td className={`seen ${td} text-base text-muted md:w-1/3`} data-label={SEEN}>
                   {r.seen}
                 </td>
-                <td className={`${td} w-[38%]`} data-label={DOES}>
+                <td className={`${td}`} data-label={DOES}>
                   {r.does}
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        <div className="leave mt-[40px] grid max-w-[46rem] gap-[8px]">
+        <div className="leave mt-10 grid max-w-2xl gap-2">
           <h3>Our partners</h3>
           <p className="text-muted">
             Leasing. We partner with licensed local realtors, who find your tenants and bill you directly. A landlord

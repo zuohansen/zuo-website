@@ -210,10 +210,12 @@ export async function currentAccount(request, env) {
   ).bind(await sha256hex(token), new Date().toISOString()).first();
 }
 
-// GET /api/portal/me: who is signed in, and what they can open.
+// GET /api/portal/me: who is signed in, and what they can open. Not being signed in is an ordinary answer, not an
+// error, so it is 200 with ok: false (a 401 would show as a red error in the browser's console on every signed-out
+// visit to /owners or /tenants).
 async function me(request, env) {
   const account = await currentAccount(request, env);
-  if (!account) return reply({ ok: false, error: "signed_out" }, 401);
+  if (!account) return reply({ ok: false, error: "signed_out" });
   return reply({
     ok: true,
     email: account.email,

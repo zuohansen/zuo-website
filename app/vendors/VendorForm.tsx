@@ -5,7 +5,6 @@ import { Button } from "../components/Button";
 import {
   FieldRow,
   Fieldset,
-  FormStatus,
   InputField,
   PreviewNote,
   PrivacyNote,
@@ -20,6 +19,8 @@ import { canSend } from "../lib/env";
 import { REQUIRED, fieldMessage, usPhone, type RequiredField } from "./checks";
 import { fetchJobs, jobLabel, place, readInvite, type Invite, type Job } from "./jobs";
 import { TimeGrid, bestTagClass } from "./TimeGrid";
+import { cardTitleClass } from "../components/Card";
+import { StatusMessage, type StatusKind } from "../components/StatusMessage";
 
 // The vendors page's three-step form (the old `#v-form` and its script): your business, your times, review.
 // Every step stays in the page (hidden when not current), as before, so Enter in a field still submits the form
@@ -30,7 +31,7 @@ const NONE = "_none"; // the old empty first option ("Choose a job", "Choose")
 
 type Step = 1 | 2 | 3;
 type Values = Record<RequiredField | "source" | "notes", string>;
-type Status = { msg: string; state?: "done" | "error" };
+type Status = { msg: string; kind?: StatusKind };
 
 const SOURCE_OPTIONS: SelectOption[] = [
   { id: NONE, label: "Choose" },
@@ -45,8 +46,8 @@ const STEPS = [
   [3, "Review"],
 ] as const;
 
-const stepClass = "v-step grid min-w-0 gap-[16px]";
-const actionsClass = "v-actions flex flex-wrap items-center gap-[10px]";
+const stepClass = "v-step grid min-w-0 gap-4";
+const actionsClass = "v-actions flex flex-wrap items-center gap-2.5";
 
 export function VendorForm() {
   const [jobs, setJobs] = useState<Job[] | null>(null); // null while loading
@@ -166,7 +167,7 @@ export function VendorForm() {
       const bad = (Object.keys(REQUIRED) as RequiredField[]).filter((name) => !validate(name));
       if (!bad.length) return true;
       track("vendor_form_error", { fields: bad });
-      setStatus({ msg: "Some details need fixing. Check the messages under the fields.", state: "error" });
+      setStatus({ msg: "Some details need fixing. Check the messages under the fields.", kind: "error" });
       focusField(bad[0]);
       return false;
     }
@@ -177,7 +178,7 @@ export function VendorForm() {
       setTimesError(msg);
       if (!msg) return true;
       track("vendor_form_error", { fields: ["windows"] });
-      setStatus({ msg, state: "error" });
+      setStatus({ msg, kind: "error" });
       return false;
     }
     return true;
@@ -201,7 +202,7 @@ export function VendorForm() {
     const windows = chosen();
     const facts = { job: job.slug, windows: windows.length, source: values.source || "not given" };
     if (!live) {
-      setStatus({ msg: "This preview isn't connected, so nothing was sent.", state: "error" });
+      setStatus({ msg: "This preview isn't connected, so nothing was sent.", kind: "error" });
       return;
     }
     const data = {
@@ -235,14 +236,14 @@ export function VendorForm() {
           await loadJobs();
           show(1);
           showError("job", "This job is no longer open. Choose another job.");
-          setStatus({ msg: "This job is no longer open.", state: "error" });
+          setStatus({ msg: "This job is no longer open.", kind: "error" });
           return;
         }
         if (fields.includes("windows")) {
           await loadJobs();
           show(2);
           setTimesError("Some of the times you picked have passed. Check your times and send again.");
-          setStatus({ msg: "Some of the times you picked have passed.", state: "error" });
+          setStatus({ msg: "Some of the times you picked have passed.", kind: "error" });
           return;
         }
         show(1);
@@ -250,7 +251,7 @@ export function VendorForm() {
         for (const name of fields) {
           if (Object.hasOwn(REQUIRED, name)) showError(name as RequiredField, said[name] || "Check this and send again.");
         }
-        setStatus({ msg: "Some details need fixing. Check the messages under the fields.", state: "error" });
+        setStatus({ msg: "Some details need fixing. Check the messages under the fields.", kind: "error" });
         return;
       }
       if (!res.ok || !out.ok) throw new Error(out.error || "Not sent");
@@ -263,7 +264,7 @@ export function VendorForm() {
       track("vendor_form_sent", facts);
     } catch {
       track("vendor_form_failed", { job: facts.job });
-      setStatus({ msg: "We couldn't send your times. Check your connection and try again.", state: "error" });
+      setStatus({ msg: "We couldn't send your times. Check your connection and try again.", kind: "error" });
     } finally {
       setSending(false);
     }
@@ -294,7 +295,7 @@ export function VendorForm() {
         </PreviewNote>
       ) : null}
       <ol
-        className="v-steps m-0 flex list-none flex-wrap gap-x-[18px] gap-y-[6px] p-0 text-[0.92rem] text-muted"
+        className="v-steps m-0 flex list-none flex-wrap gap-x-4 gap-y-1.5 p-0 text-sm text-muted"
         id="v-steps"
         aria-label="Steps"
         hidden={done}
@@ -304,10 +305,10 @@ export function VendorForm() {
             key={n}
             data-step={n}
             aria-current={!done && step === n ? "step" : undefined}
-            className={`group inline-flex items-center gap-[8px] aria-[current=step]:font-[650] aria-[current=step]:text-ink ${n < step ? "v-past" : ""}`}
+            className={`group inline-flex items-center gap-2 aria-[current=step]:font-semibold aria-[current=step]:text-ink ${n < step ? "v-past" : ""}`}
           >
             <span
-              className={`inline-grid h-[26px] w-[26px] place-items-center rounded-full border border-solid border-line text-[0.8rem] font-[650] group-aria-[current=step]:border-lamp group-aria-[current=step]:bg-lamp group-aria-[current=step]:text-lamp-ink ${n < step ? "bg-tint" : ""}`}
+              className={`inline-grid size-7 place-items-center rounded-full border border-solid border-line text-sm font-semibold group-aria-[current=step]:border-lamp group-aria-[current=step]:bg-lamp group-aria-[current=step]:text-lamp-ink ${n < step ? "bg-tint" : ""}`}
             >
               {n}
             </span>
@@ -338,15 +339,15 @@ export function VendorForm() {
           onBlur={onBlur("job")}
         />
         {current ? (
-          <div className="v-job-card grid gap-[4px] rounded-[10px] bg-tint px-[14px] py-[12px]" id="v-job-card">
-            <p className="v-job-title font-[650]">{current.title}</p>
-            <p className="v-job-where text-[0.95rem] text-muted">
+          <div className="v-job-card grid gap-1 rounded-xl bg-tint px-3.5 py-3" id="v-job-card">
+            <p className="v-job-title font-semibold">{current.title}</p>
+            <p className="v-job-where text-sm text-muted">
               {current.invited
                 ? `${current.street}, ${place(current)}`
                 : `${place(current)}. We'll send the street address with the confirmed visit.`}
             </p>
             {current.access_notes ? (
-              <p className="v-job-notes text-[0.95rem] text-muted">{current.access_notes}</p>
+              <p className="v-job-notes text-sm text-muted">{current.access_notes}</p>
             ) : null}
           </div>
         ) : null}
@@ -427,10 +428,10 @@ export function VendorForm() {
 
       <div className={stepClass} id="v-step-2" hidden={done || step !== 2} ref={step2Ref}>
         <Fieldset legend="When could you arrive?" className="times" aria-describedby="v-times-hint v-times-err">
-          <p className="v-hint text-[0.95rem] text-muted" id="v-times-hint">
+          <p className="v-hint text-sm text-muted" id="v-times-hint">
             Tap every 2-hour window that works, in <span id="v-zone">{shown.zone}</span>.{" "}
             <span className="v-best-key" id="v-best-key" hidden={!shown.anyBest}>
-              <span className={`${bestTagClass} mr-[4px] inline-block`}>Best</span>marks the tenants' preferred time.
+              <span className={`${bestTagClass} mr-1 inline-block`}>Best</span>marks the tenants' preferred time.
             </span>
           </p>
           <TimeGrid
@@ -442,9 +443,9 @@ export function VendorForm() {
               setTimesError("");
             }}
           />
-          <p className="err text-[0.88rem] text-over" id="v-times-err" hidden={!timesError}>
+          <StatusMessage kind="error" id="v-times-err" compact>
             {timesError}
-          </p>
+          </StatusMessage>
         </Fieldset>
         <TextAreaField
           id="v-notes"
@@ -464,7 +465,7 @@ export function VendorForm() {
 
       <div className={stepClass} id="v-step-3" hidden={done || step !== 3}>
         <dl
-          className="v-review m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-[16px] gap-y-[10px] max-[561px]:grid-cols-[minmax(0,1fr)] max-[561px]:gap-[2px]"
+          className="v-review m-0 grid grid-cols-1 gap-0.5 sm:grid-cols-[max-content_minmax(0,1fr)] sm:gap-x-4 sm:gap-y-2.5"
           id="v-review"
         >
           {step === 3 && current ? <Review job={current} values={values} picked={picked} /> : null}
@@ -477,7 +478,7 @@ export function VendorForm() {
       </div>
 
       <div className={`${stepClass} v-done focus:outline-none`} id="v-done" tabIndex={-1} hidden={!done} ref={doneRef}>
-        <h2 id="v-done-title" className="text-t2">{done ? `Thanks, ${doneName}. We have your times.` : "Thanks. We have your times."}</h2>
+        <h2 id="v-done-title" className={cardTitleClass}>{done ? `Thanks, ${doneName}. We have your times.` : "Thanks. We have your times."}</h2>
         <p id="v-done-text">
           {done
             ? current?.invited
@@ -493,7 +494,7 @@ export function VendorForm() {
       </div>
 
       <SpamTrap id="v-website" inputRef={trapRef} />
-      <FormStatus id="v-status" state={status.state}>{status.msg}</FormStatus>
+      <StatusMessage id="v-status" kind={status.kind ?? "working"}>{status.msg}</StatusMessage>
     </Form>
   );
 }
@@ -516,8 +517,8 @@ function Review({ job, values, picked }: { job: Job; values: Values; picked: Rea
   if (notes) rows.push(["Notes", notes]);
   return rows.map(([term, value]) => (
     <Fragment key={term}>
-      <dt className="font-[650]">{term}</dt>
-      <dd className="m-0 [overflow-wrap:anywhere] whitespace-pre-line max-[561px]:mb-[10px]">{value}</dd>
+      <dt className="font-semibold">{term}</dt>
+      <dd className="m-0 [overflow-wrap:anywhere] whitespace-pre-line mb-2.5 sm:mb-0">{value}</dd>
     </Fragment>
   ));
 }

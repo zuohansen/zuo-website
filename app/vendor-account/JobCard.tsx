@@ -1,8 +1,10 @@
 // One job on the vendor page: the old `card(job)`. Title, trade and place, where things stand, the confirmed visit
 // (with the street, only once confirmed), the vendor's latest times, their files, and the upload form.
 
-import { Button, Disclosure, DisclosurePanel } from "react-aria-components";
-import { FormStatus, formCardClass } from "../components/fields";
+import { cardTitleClass } from "../components/Card";
+import { formCardClass } from "../components/fields";
+import { Disclosure, DisclosureHeader, DisclosurePanel } from "../components/kit/Disclosure";
+import { StatusMessage } from "../components/StatusMessage";
 import { UploadForm } from "./UploadForm";
 
 /** One job, as GET /api/vendor/me sends it. */
@@ -38,9 +40,9 @@ function byDay(times: string[]) {
 }
 
 /** The old `.a-meta`: muted, a little smaller. */
-export const metaClass = "a-meta text-[0.95rem] text-muted";
+export const metaClass = "a-meta text-sm text-muted";
 /** The old `.a-sub`: a small sans-serif heading inside a job card. */
-export const subClass = "a-sub m-0 font-sans text-[1.05rem] font-[650] tracking-normal";
+export const subClass = "a-sub m-0 font-sans text-lg font-semibold tracking-normal";
 const tintBox = "bg-tint";
 
 export function JobCard({
@@ -59,9 +61,9 @@ export function JobCard({
   uploaded: (count: number) => Promise<void>;
 }) {
   return (
-    <article className={`lead-form a-job ${formCardClass.replace("gap-[16px]", "gap-[14px]")}`}>
-      {thanks ? <FormStatus>{thanks}</FormStatus> : null}
-      <h2 className="text-t2 leading-[1.15]">{job.title}</h2>
+    <article className={`lead-form a-job ${formCardClass}`}>
+      {thanks ? <StatusMessage kind="success">{thanks}</StatusMessage> : null}
+      <h2 className={cardTitleClass}>{job.title}</h2>
       <p className={metaClass}>{`${job.trade} · ${job.place}`}</p>
       <p>
         {job.visit
@@ -71,7 +73,7 @@ export function JobCard({
             : "This job is closed to new times."}
       </p>
       {job.visit ? (
-        <dl className={`a-visit m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-[14px] gap-y-[6px] rounded-[10px] px-[14px] py-[12px] ${tintBox} [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dt]:font-[650]`}>
+        <dl className={`a-visit m-0 grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3.5 gap-y-1.5 rounded-xl px-3.5 py-3 ${tintBox} [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dt]:font-semibold`}>
           <dt>Your visit</dt>
           <dd>{`${job.visit} (${job.zone})`}</dd>
           <dt>Address</dt>
@@ -85,17 +87,10 @@ export function JobCard({
         </dl>
       ) : null}
       {job.times.length ? (
-        <Disclosure className="a-times">
-          <Button
-            slot="trigger"
-            className="group block w-full cursor-pointer text-left font-[650]"
-          >
-            <span className="list-item list-inside [list-style-type:disclosure-closed] group-aria-expanded:[list-style-type:disclosure-open]">
-              {`Your times (${job.zone})`}
-            </span>
-          </Button>
+        <Disclosure className="a-times -mx-4">
+          <DisclosureHeader>{`Your times (${job.zone})`}</DisclosureHeader>
           <DisclosurePanel>
-            <ul className="mt-[8px] mb-0 grid list-disc gap-[4px] pl-[1.2em] text-[0.95rem]">
+            <ul className="m-0 grid list-disc gap-1 pl-5 text-sm">
               {byDay(job.times).map((line) => (
                 <li key={line}>{line}</li>
               ))}
@@ -106,14 +101,14 @@ export function JobCard({
       {job.files.length ? (
         <>
           <h3 className={subClass}>Your uploaded files</h3>
-          <ul className="a-files mt-[8px] mb-0 grid list-none gap-[4px] pl-0 text-[0.95rem]">
+          <ul className="a-files mt-2 mb-0 grid list-none gap-1 pl-0 text-sm">
             {job.files.map((f, i) => (
               <li
                 key={i}
-                className={`flex flex-wrap justify-between gap-x-[12px] gap-y-[4px] rounded-[8px] px-[12px] py-[8px] wrap-anywhere ${tintBox}`}
+                className={`flex flex-wrap justify-between gap-x-3 gap-y-1 rounded-lg px-3 py-2 wrap-anywhere ${tintBox}`}
               >
                 <span>{f.name}</span>
-                <span className="a-meta text-[0.88rem] text-muted">{`${mb(f.size)}, ${when(f.uploaded_at)}`}</span>
+                <span className="a-meta text-sm text-muted">{`${mb(f.size)}, ${when(f.uploaded_at)}`}</span>
               </li>
             ))}
           </ul>

@@ -6,23 +6,13 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import { flushSync } from "react-dom";
 import { Form, Link as AriaLink } from "react-aria-components";
 import { Button, LinkButton } from "../components/Button";
+import { Card } from "../components/Card";
 import { InputField } from "../components/fields";
+import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { StatusMessage } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { firebaseMessage, loadFirebase, startSession, type Firebase } from "./firebase";
-import {
-  PasswordField,
-  PortalFrame,
-  PortalSection,
-  PortalStatus,
-  busyClass,
-  noStatus,
-  phoneLinkClass,
-  portalCardClass,
-  portalCopyClass,
-  portalFormClass,
-  portalH1Class,
-  type Status,
-} from "./shared";
+import { PasswordField, busyClass, noStatus, phoneLinkClass, portalCardClass, portalFormClass, type Status } from "./shared";
 
 type View = "loading" | "reset" | "done" | "problem";
 type Link = { to: "owners" | "tenants"; as: "owner" | "tenant"; code: string; proof: string };
@@ -120,7 +110,7 @@ export function ActionPage() {
       return;
     }
     setBusy(true);
-    setStatus({ message: "Saving…", state: "info" });
+    setStatus({ message: "Saving…", kind: "working" });
     try {
       await fb.sdk.confirmPasswordReset(fb.auth, l.code, password);
       const cred = await fb.sdk.signInWithEmailAndPassword(fb.auth, email, password);
@@ -140,17 +130,16 @@ export function ActionPage() {
       );
       setView("done");
     } catch (err) {
-      setStatus({ message: firebaseMessage(err), state: "error" });
+      setStatus({ message: firebaseMessage(err), kind: "error" });
     } finally {
       setBusy(false);
     }
   };
 
   return (
-    <PortalFrame portal="action">
-      <PortalSection titleId="a-title">
-        <div className={portalCopyClass}>
-          <h1 id="a-title" className={portalH1Class}>
+    <NightPage titleId="a-title" analytics={false} mainProps={{ "data-portal": "action" }}>
+        <div className={nightCopyClass}>
+          <h1 id="a-title" className={nightH1Class}>
             Your account
           </h1>
           <p>
@@ -161,11 +150,10 @@ export function ActionPage() {
             .
           </p>
         </div>
-        <div className={portalCardClass} id="a-loading" hidden={view !== "loading"}>
+        <Card className={portalCardClass} id="a-loading" hidden={view !== "loading"}>
           <p role="status">Checking your link…</p>
-        </div>
-        <div className={portalCardClass} id="a-reset" hidden={view !== "reset"}>
-          <h2>Set your password</h2>
+        </Card>
+        <Card className={portalCardClass} id="a-reset" title="Set your password" hidden={view !== "reset"}>
           <Form className={portalFormClass} id="a-form" validationBehavior="aria" onSubmit={onSubmit}>
             <InputField id="a-email" name="email" type="email" label="Email" autoComplete="username" isReadOnly value={email} />
             <PasswordField
@@ -185,22 +173,21 @@ export function ActionPage() {
               Save password and sign in
             </Button>
           </Form>
-          <PortalStatus id="a-status" status={status} />
-        </div>
-        <div className={portalCardClass} id="a-done" tabIndex={-1} hidden={view !== "done"}>
-          <h2 id="a-done-title">{doneTitle}</h2>
+          <StatusMessage id="a-status" kind={status.kind ?? "error"}>
+            {status.message}
+          </StatusMessage>
+        </Card>
+        <Card className={portalCardClass} id="a-done" title={doneTitle} titleId="a-done-title" tabIndex={-1} hidden={view !== "done"}>
           <p id="a-done-text">{doneText}</p>
-        </div>
-        <div className={portalCardClass} id="a-problem" tabIndex={-1} ref={problemRef} hidden={view !== "problem"}>
-          <h2>This link didn't work</h2>
+        </Card>
+        <Card className={portalCardClass} id="a-problem" title="This link didn't work" tabIndex={-1} ref={problemRef} hidden={view !== "problem"}>
           <p id="a-problem-text">{problemText}</p>
           <p>
             <LinkButton variant="lamp" id="a-new-link" href={newLink}>
               Get a new link
             </LinkButton>
           </p>
-        </div>
-      </PortalSection>
-    </PortalFrame>
+        </Card>
+    </NightPage>
   );
 }

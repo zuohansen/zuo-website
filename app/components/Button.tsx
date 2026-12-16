@@ -1,32 +1,23 @@
 import {
-  Button as AriaButton,
   Link as AriaLink,
   type ButtonProps as AriaButtonProps,
   type LinkProps as AriaLinkProps,
 } from "react-aria-components";
+import { composeRenderProps } from "react-aria-components/composeRenderProps";
+import { Button as KitButton, buttonStyles, type ButtonSize as KitSize, type ButtonVariant as KitVariant } from "./kit/Button";
 import { trackCtaClick } from "./cta";
+
+// The site's buttons, built on the React Aria starter kit's Button (components/kit/Button.tsx).
 
 /** lamp: amber call to action. ghost: outlined, for night (navy) backgrounds. quiet: outlined, for daylight
  *  backgrounds and the form cards. */
-export type ButtonVariant = "lamp" | "ghost" | "quiet";
-/** md: the standard 48px button. sm: the 40px one in the header ("Get started"). */
-export type ButtonSize = "md" | "sm";
+export type ButtonVariant = Extract<KitVariant, "lamp" | "ghost" | "quiet">;
+/** md: the standard 48px button. sm: the 44px one in the header ("Get started"). */
+export type ButtonSize = Extract<KitSize, "md" | "sm">;
 
-const base =
-  "inline-flex items-center justify-center rounded-[8px] border-[1.5px] border-solid font-sans font-[650] leading-[1.2] no-underline cursor-pointer transition-[background-color,border-color,color] duration-150 ease-[ease] motion-reduce:transition-none";
-const sizes: Record<ButtonSize, string> = {
-  md: "min-h-[48px] px-[22px] py-[12px] text-[1rem]",
-  sm: "btn-sm min-h-[40px] px-[16px] py-[8px] text-[0.95rem]",
-};
-const variants: Record<ButtonVariant, string> = {
-  lamp: "btn-lamp border-transparent bg-lamp text-lamp-ink hover:bg-lamp-hover",
-  ghost: "btn-ghost border-night-ink/35 bg-transparent text-night-ink hover:border-night-ink",
-  quiet: "btn-quiet border-line bg-transparent text-ink hover:border-ink",
-};
-
-/** The old `btn btn-<variant> [btn-sm]` look as Tailwind classes (the old names stay as plain marker classes). */
+/** The button look as a class string, for a plain <a> or <button>. Keyboard focus shows through :focus-visible. */
 export function buttonClass(variant: ButtonVariant = "lamp", size: ButtonSize = "md") {
-  return `btn ${base} ${sizes[size]} ${variants[variant]}`;
+  return `btn ${buttonStyles({ variant, size, className: "focus-visible:outline-2" })}`;
 }
 
 type Shared = {
@@ -52,9 +43,11 @@ export function Button({
   ...props
 }: Omit<AriaButtonProps, "className"> & Shared) {
   return (
-    <AriaButton
+    <KitButton
       {...props}
-      className={`${buttonClass(variant, size)} ${className}`}
+      variant={variant}
+      size={size}
+      className={className}
       onPress={(e) => {
         if (trackCta) trackCtaClick(e.target, ctaPlace);
         onPress?.(e);
@@ -76,7 +69,9 @@ export function LinkButton({
   return (
     <AriaLink
       {...props}
-      className={`${buttonClass(variant, size)} ${className}`}
+      className={composeRenderProps(className, (cls, renderProps) =>
+        `btn ${buttonStyles({ ...renderProps, variant, size, className: cls })}`,
+      )}
       onPress={(e) => {
         if (trackCta) trackCtaClick(e.target, ctaPlace);
         onPress?.(e);

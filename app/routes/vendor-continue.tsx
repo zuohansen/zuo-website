@@ -6,7 +6,8 @@
 import { Form } from "react-aria-components";
 import type { Route } from "./+types/vendor-continue";
 import type { PageHandle } from "../root";
-import { LampButton, MiniPage } from "../worker-pages/MiniPage";
+import { Button } from "../components/Button";
+import { MiniPage } from "../worker-pages/MiniPage";
 import { type ContinueData, SITE_NAME, usePageData } from "../worker-pages/page-data";
 
 export const meta: Route.MetaFunction = () => [
@@ -27,7 +28,7 @@ export default function VendorContinue() {
           <p>Press the button to sign in. You'll stay signed in on this device for {data.days} days.</p>
           <Form method="post" action="/api/vendor/session">
             <input type="hidden" name="t" value={data.t} />
-            <LampButton>Continue to your vendor page</LampButton>
+            <Button type="submit">Continue to your vendor page</Button>
           </Form>
         </MiniPage>
       );
