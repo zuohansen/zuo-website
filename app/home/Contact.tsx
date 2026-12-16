@@ -18,6 +18,7 @@ import {
 } from "../components/fields";
 import { track } from "../lib/analytics";
 import { canSend } from "../lib/env";
+import { BookIntro } from "./BookIntro";
 import { fieldError, PHONE_HREF, PHONE_TEXT, trackOnce, type Rule } from "./bottom/shared";
 
 // The contact section and the owner lead form. Checks, messages, the request and the events are the old script's.
@@ -65,6 +66,8 @@ export default function Contact() {
   const [units, setUnits] = useState<string | null>(null);
   const [errors, setErrors] = useState<Partial<Record<TextName, string>>>({});
   const [status, setStatus] = useState<Status>({ text: "" });
+  // After a lead is sent: their first name, for "Book your intro call" (BookIntro.tsx). null until then.
+  const [bookFor, setBookFor] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   const [live, setLive] = useState(true);
   const pageLoaded = useRef(0);
@@ -136,6 +139,7 @@ export default function Contact() {
       setUnits(null);
       setErrors({});
       setStatus({ state: "done", text: "Thanks, " + first + ". We have your details, and we'll be in touch soon." });
+      setBookFor(first);
       track("form_sent", leadFacts);
     } catch {
       track("form_failed", leadFacts);
@@ -248,6 +252,7 @@ export default function Contact() {
         <FormStatus id="c-status" state={status.state}>
           {status.text}
         </FormStatus>
+        {bookFor !== null ? <BookIntro first={bookFor} /> : null}
       </Form>
     </NightSection>
   );

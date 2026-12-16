@@ -1,0 +1,47 @@
+// "Book your intro call" (board card #18, Hansen 2026-12-16): right after a lead sends the contact form, they can book
+// a 30-minute intro call at once, instead of waiting for an email back. The booking page is Hansen's Google Calendar
+// appointment schedule (Hansen's choice, 2026-12-16): Google shows only the times he has marked available, applies
+// the 36-hour notice and the 2-a-day limit, adds a Google Meet link and emails both sides the invitation.
+//
+// INTRO_BOOKING_URL is the schedule's public booking page (Hansen's link of 2026-12-16, followed to Google's full
+// address, which the embed needs); INTRO_BOOKING_LINK is his short link, for opening it in a new tab. While the URL is
+// empty, nothing shows.
+
+import { useEffect } from "react";
+import { track } from "../lib/analytics";
+
+export const INTRO_BOOKING_URL =
+  "https://calendar.google.com/calendar/appointments/schedules/AcZssZ06i-8INhorH7WSl5n77mhu7c96yaEOnUI-1kzHpZFmQ0tedcrwy4GoZUNT5hqm_oQe8bRRoZS2";
+export const INTRO_BOOKING_LINK = "https://calendar.app.google/ETWLNXf7DsEbw4na9";
+
+/** Google's embed address for a booking page: the same page with gv=true (Google's own "website embed" option). */
+const embedUrl = (url: string) => `${url}${url.includes("?") ? "&" : "?"}gv=true`;
+
+export function BookIntro({ first }: { first: string }) {
+  useEffect(() => {
+    if (INTRO_BOOKING_URL) track("intro_booking_shown");
+  }, []);
+  if (!INTRO_BOOKING_URL) return null;
+  return (
+    <div className="book-intro grid gap-3 border-t border-line pt-4" id="c-book">
+      <h3 className="text-lg font-semibold">Book your intro call now</h3>
+      <p>
+        {first ? `${first}, pick` : "Pick"} a time for a 30-minute video call with Hansen. You'll get a calendar invitation with
+        the Google Meet link.
+      </p>
+      <iframe
+        src={embedUrl(INTRO_BOOKING_URL)}
+        title="Book a 30-minute intro call"
+        className="h-[640px] w-full rounded-lg border border-line bg-white"
+        loading="lazy"
+      />
+      <p className="text-sm text-muted">
+        Can't see the times?{" "}
+        <a href={INTRO_BOOKING_LINK} target="_blank" rel="noopener" onClick={() => track("intro_booking_opened")}>
+          Open the booking page
+        </a>
+        .
+      </p>
+    </div>
+  );
+}
