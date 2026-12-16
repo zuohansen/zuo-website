@@ -18,6 +18,7 @@
 //   GCAL_SA_KEY     optional: the JSON key of a Google service account, for calendar holds (a secret)
 //   GCAL_ID         optional: the ID of the "Prospect Horizon site visits" calendar shared with that account
 //   FIREBASE_SA_KEY the JSON key of the Firebase sign-in service account, for the tenant portal (a secret; see portal.js)
+//   GOOGLE_PLACES_KEY optional: a Places API (New) key, for address suggestions on the contact form (a secret; see address.js)
 // Bindings, set in wrangler.jsonc:
 //   DB          the database that keeps the leads, the jobs, the vendors and their answers
 //   LEAD_EMAIL  Cloudflare's email sender, which only sends to addresses confirmed in Email Routing
@@ -30,6 +31,7 @@ import {
   googleToken, base64, reply,
 } from "./lib.js";
 import { portalRoute } from "./portal.js";
+import { addressRoute } from "./address.js";
 
 // Emails go out from the site's own domain, which has Cloudflare Email Routing turned on.
 const FROM = "leads@prospecthorizon.properties";
@@ -143,6 +145,10 @@ async function route(request, env, ctx) {
     if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
     return vendorTimes(request, env, ctx);
   }
+
+  // Address suggestions for the contact form (address.js).
+  const address = addressRoute(request, url, env);
+  if (address) return address;
 
   // The tenant portal: /owners, /tenants, /account/action and /api/portal/ (portal.js).
   const portal = portalRoute(request, url, env, ctx);

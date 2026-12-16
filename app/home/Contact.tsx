@@ -19,6 +19,7 @@ import {
 import { track } from "../lib/analytics";
 import { canSend } from "../lib/env";
 import { BookIntro } from "./BookIntro";
+import { AddressField, type PickedAddress } from "./AddressField";
 import { fieldError, PHONE_HREF, PHONE_TEXT, trackOnce, type Rule } from "./bottom/shared";
 
 // The contact section and the owner lead form. Checks, messages, the request and the events are the old script's.
@@ -82,6 +83,13 @@ export default function Contact() {
     const msg = fieldError(value, RULE[name]);
     setErrors((e) => ({ ...e, [name]: msg }));
     return msg;
+  };
+
+  /** A suggested address was picked: fill in the street, city, state and ZIP code, and clear their messages. */
+  const pickAddress = (a: PickedAddress) => {
+    setValues((s) => ({ ...s, street: a.street || s.street, city: a.city || s.city, state: a.state || s.state, zip: a.zip || s.zip }));
+    setErrors((e) => ({ ...e, street: "", city: "", state: "", zip: "" }));
+    track("address_suggestion_picked", { country: a.country });
   };
 
   /** Props for one text field: its value, and the old "check on leaving the field" rule. */
@@ -202,7 +210,7 @@ export default function Contact() {
           <InputField id="c-last" label="Last name" autoComplete="family-name" isRequired {...bind("last_name")} />
         </FieldRow>
         <Fieldset legend="Property address">
-          <InputField id="c-street" label="Street address" autoComplete="address-line1" isRequired {...bind("street")} />
+          <AddressField id="c-street" label="Street address" enabled={live} onPick={pickAddress} {...bind("street")} />
           <InputField id="c-unit" label="Unit or apartment" labelNote="(optional)" autoComplete="address-line2" {...bind("unit")} />
           <FieldRow cols={3}>
             <InputField id="c-city" label="City" autoComplete="address-level2" isRequired {...bind("city")} />
