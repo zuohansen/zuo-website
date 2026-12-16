@@ -87,7 +87,7 @@ function PickTime({ data }: { data: Extract<ConfirmData, { view: "pick" }> }) {
         <input type="hidden" name="t" value={data.t} />
         <RadioGroup name="start" label="Pick the visit time" defaultValue={data.selected} className="mb-4">
           {data.options.map((o) => (
-            <Radio key={o.start} value={o.start} className="rounded-lg border border-line px-3">
+            <Radio key={o.start} value={o.start} className="rounded-lg border border-control px-3">
               {o.label}
             </Radio>
           ))}

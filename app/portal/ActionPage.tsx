@@ -8,7 +8,7 @@ import { Form, Link as AriaLink } from "react-aria-components";
 import { Button, LinkButton } from "../components/Button";
 import { Card } from "../components/Card";
 import { InputField } from "../components/fields";
-import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { NightPage, pageCopyClass, nightH1Class } from "../components/NightPage";
 import { StatusMessage } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { firebaseMessage, loadFirebase, startSession, type Firebase } from "./firebase";
@@ -138,7 +138,7 @@ export function ActionPage() {
 
   return (
     <NightPage titleId="a-title" analytics={false} mainProps={{ "data-portal": "action" }}>
-        <div className={nightCopyClass}>
+        <div className={pageCopyClass}>
           <h1 id="a-title" className={nightH1Class}>
             Your account
           </h1>

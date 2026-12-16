@@ -32,6 +32,9 @@
   --ink: #15202f;
   --muted: #566274;
   --line: #dce1e8;
+  /* The border of a box you type or pick in: 3.3:1 or more against the card and the paper fill (--line is 1.3:1, fine
+     for dividers only). In dark mode it stays the line colour, so dark pages look as they did. */
+  --control: #7d8899;
   --tint: #e9eef4;
   --save: #1d7a51;
   --save-wash: #dcefe5;
@@ -55,6 +58,7 @@
     --ink: #e6ebf2;
     --muted: #9ba7b8;
     --line: #233147;
+    --control: var(--line);
     --tint: #0f1928;
     --save: #6ccf9c;
     --save-wash: #15302a;
@@ -71,6 +75,7 @@
   --ink: #e6ebf2;
   --muted: #9ba7b8;
   --line: #233147;
+  --control: var(--line);
   --tint: #0f1928;
   --save: #6ccf9c;
   --save-wash: #15302a;
@@ -114,6 +119,7 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-control: var(--control);
   --color-tint: var(--tint);
   --color-save: var(--save);
   --color-save-wash: var(--save-wash);

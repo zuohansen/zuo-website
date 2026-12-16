@@ -3,13 +3,26 @@ import { SimpleHeader } from "./SiteHeader";
 import { SiteFooter, type FooterVariant } from "./SiteFooter";
 import { Wrap } from "./Wrap";
 
-/** The night "contact" band: copy on the left, cards on the right (stacked on phones). Used on the home page's
- *  contact section too. */
+/** The surface colours of a band. night: navy in both modes (the home page's contact section). follow: the device's
+ *  mode, a daylight page (paper, ink) in light mode and the night look in dark mode (the vendor and portal pages).
+ *  Both set their own text colour and, through app.css, their own focus ring: ink on daylight, amber on night. */
+export type SurfaceTone = "night" | "follow";
+const SURFACE: Record<SurfaceTone, string> = {
+  night: "bg-night text-night-ink",
+  follow: "bg-paper text-ink dark:bg-night dark:text-night-ink",
+};
+
+/** Muted text on a "follow" surface: muted on daylight, night-muted on night. */
+export const followMutedClass = "text-muted dark:text-night-muted";
+
+/** The "contact" band: copy on the left, cards on the right (stacked on phones). Used on the home page's contact
+ *  section too, where it stays night. */
 export function NightSection({
   id,
   titleId,
   hidden,
   split = "md",
+  tone = "night",
   className = "",
   children,
 }: {
@@ -18,6 +31,7 @@ export function NightSection({
   hidden?: boolean;
   /** The screen width where the two columns appear. */
   split?: "md" | "lg";
+  tone?: SurfaceTone;
   className?: string;
   children: ReactNode;
 }) {
@@ -27,7 +41,7 @@ export function NightSection({
       id={id}
       hidden={hidden}
       aria-labelledby={titleId}
-      className={`contact min-h-[calc(100vh-var(--header-h))] bg-night py-16 text-night-ink md:py-24 lg:py-28 ${className}`}
+      className={`contact min-h-[calc(100vh-var(--header-h))] ${SURFACE[tone]} py-16 md:py-24 lg:py-28 ${className}`}
     >
       <Wrap className={`form-wrap grid grid-cols-1 items-start gap-8 md:gap-12 lg:gap-16 ${cols}`}>{children}</Wrap>
     </section>
@@ -38,10 +52,15 @@ export function NightSection({
  *  plain class because PostHog hides it from recordings. */
 export const nightCopyClass =
   "contact-copy grid min-w-0 gap-4 [&>p]:text-xl [&>p]:leading-normal [&>p]:text-night-muted [&_a]:text-lamp";
-/** The page's h1 in the night copy column. */
+/** The same column on a "follow" surface: muted paragraphs and ink links (underlined, like every link) on daylight,
+ *  the night look in dark mode. Amber stays for actions and the brand. */
+export const pageCopyClass =
+  "contact-copy grid min-w-0 gap-4 [&>p]:text-xl [&>p]:leading-normal [&>p]:text-muted dark:[&>p]:text-night-muted [&_a]:text-ink dark:[&_a]:text-lamp";
+/** The page's h1 in the copy column. */
 export const nightH1Class = "text-h2 leading-tight";
 
-/** The whole vendor and portal page: the simple header, <main>, one night section, the footer. */
+/** The whole vendor and portal page: the simple header, <main>, one section that follows the device's light or dark
+ *  mode, the footer. The header and footer stay navy in both modes. */
 export function NightPage({
   titleId,
   sectionId,
@@ -72,7 +91,7 @@ export function NightPage({
     <>
       <SimpleHeader />
       <main {...mainProps}>
-        <NightSection id={sectionId} titleId={titleId} hidden={hidden} className={sectionClassName}>
+        <NightSection id={sectionId} titleId={titleId} hidden={hidden} tone="follow" className={sectionClassName}>
           {children}
         </NightSection>
         {after}

@@ -7,7 +7,7 @@ import { Form, Link as AriaLink } from "react-aria-components";
 import { Button } from "../components/Button";
 import { Card } from "../components/Card";
 import { InputField, SpamTrap } from "../components/fields";
-import { NightPage, nightCopyClass, nightH1Class } from "../components/NightPage";
+import { NightPage, pageCopyClass, nightH1Class } from "../components/NightPage";
 import { StatusMessage } from "../components/StatusMessage";
 import { wrapClass } from "../components/Wrap";
 import { track } from "../lib/analytics";
@@ -289,7 +289,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
       mainProps={{ "data-portal": portal }}
       after={home}
     >
-      <div className={nightCopyClass}>
+      <div className={pageCopyClass}>
         <h1 id="p-title" className={nightH1Class}>
           {words.title}
         </h1>
