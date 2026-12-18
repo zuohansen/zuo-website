@@ -27,6 +27,7 @@
     "wrangler": "4.173.1"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.22.0",
     "lucide-react": "^1.92.0",
     "react": "^19.3.1",
     "react-aria-components": "^1.23.0",

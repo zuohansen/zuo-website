@@ -8,9 +8,12 @@
 
 import { ACCOUNTS_FROM, ACCOUNT_SIGNATURE, sameOrigin, emailShape, hourAgo, tag, randomToken, sha256hex, sendEmail, reply } from "./lib.js";
 import { currentAccount } from "./portal.js";
+import { readLeasePdf } from "./leaseReader.js";
 
 const MAX_LEASE_BYTES = 20 * 1024 * 1024; // 20 MB, the same as estimates
 const LEASE_UPLOADS_PER_HOUR = 20; // per owner
+const LEASE_READS_PER_HOUR = 20; // per owner: each reading is a paid call to Anthropic's API
+const MAX_FOUND_TENANTS = 8;
 const INVITES_PER_HOUR = 20; // per owner (test C10)
 const INVITE_DAYS = 7;
 const MAX_SHARE_CENTS = 20000_00; // a tenant's share: up to $20,000 a month (test C3)
@@ -40,6 +43,7 @@ const notFound = () => reply({ ok: false, error: "Not found." }, 404);
 const wrongSite = () => reply({ ok: false, error: "Wrong site." }, 403);
 const fieldsWrong = (fields, error = "Some details need fixing.") => reply({ ok: false, error, fields }, 400);
 const nowIso = () => new Date().toISOString();
+const dayAgo = () => new Date(Date.now() - 86400000).toISOString().replace(/\.\d{3}Z$/, "Z");
 
 // The answer for a milestone 2 address, or null when the address isn't one of these.
 export function leaseRoute(request, url, env, ctx) {
@@ -55,6 +59,10 @@ export function leaseRoute(request, url, env, ctx) {
     return reply({ ok: false, error: "Use PATCH or DELETE." }, 405);
   }
   if (p === "/api/portal/leases" && method === "PUT") return addLease(request, env);
+  if (p === "/api/portal/leases/read") {
+    if (method === "PUT") return readLease(request, env);
+    return reply({ ok: false, error: "Use PUT." }, 405);
+  }
   if ((r = m(/^\/api\/portal\/leases\/(\d+)$/))) {
     if (method === "PATCH") return editLease(request, env, Number(r[1]));
     return reply({ ok: false, error: "Use PATCH." }, 405);
@@ -270,7 +278,85 @@ async function addLease(request, env) {
   ).bind(ownerId, lease.start_date, lease.end_date, lease.total_rent_cents).first();
   await env.DB.prepare("INSERT INTO lease_files (lease_id, version, r2_key, file_name, size) VALUES (?, 1, ?, ?, ?)")
     .bind(row.id, stored.key, stored.name, stored.size).run();
+  // What was read from this PDF, if the owner let us read it, stays with the lease for the property and tenant steps.
+  const readId = Number(h.get("X-Lease-Read"));
+  if (Number.isInteger(readId) && readId > 0) {
+    await env.DB.prepare("UPDATE lease_reads SET lease_id = ? WHERE id = ? AND owner_id = ? AND lease_id IS NULL")
+      .bind(row.id, readId, ownerId).run();
+  }
   return reply({ ok: true, lease: { id: row.id, status: "draft", ...lease } });
+}
+
+/* ---------- Reading a lease ---------- */
+
+// PUT /api/portal/leases/read, with the PDF as the body (Hansen, 2026-12-18). Claude reads the lease, and the answer
+// gives back what it found (the dates, the total rent, the address and the tenants) for the owner to check before
+// adding the lease. Nothing becomes a lease detail until the owner sends the form. Answers 503 "reading_off" without
+// the API key, so the page lets the owner type everything, as before.
+async function readLease(request, env) {
+  const { stop, ownerId } = await owner(request, env, true);
+  if (stop) return stop;
+  if (!env.ANTHROPIC_API_KEY) return reply({ ok: false, error: "reading_off" }, 503);
+  const size = Number(request.headers.get("Content-Length"));
+  if (!(size > 0) || !request.body) return fieldsWrong(["file"], "Choose the lease PDF.");
+  if (size > MAX_LEASE_BYTES) return reply({ ok: false, error: "The PDF can be up to 20 MB.", fields: ["file"] }, 413);
+  // Readings that never became a lease are deleted after a day: they hold tenants' names.
+  await env.DB.prepare("DELETE FROM lease_reads WHERE lease_id IS NULL AND created_at < ?").bind(dayAgo()).run();
+  const recent = await env.DB.prepare("SELECT count(*) AS n FROM lease_reads WHERE owner_id = ? AND created_at > ?")
+    .bind(ownerId, hourAgo()).first();
+  if (recent.n >= LEASE_READS_PER_HOUR) return reply({ ok: false, error: "Too many readings this hour. Type the details in." }, 429);
+  const bytes = new Uint8Array(await request.arrayBuffer());
+  if (!bytes.length || bytes.length > MAX_LEASE_BYTES) {
+    return reply({ ok: false, error: "The PDF can be up to 20 MB.", fields: ["file"] }, 413);
+  }
+  if (String.fromCharCode(...bytes.subarray(0, 5)) !== "%PDF-") {
+    return reply({ ok: false, error: "Upload the lease as a PDF.", fields: ["file"] }, 415);
+  }
+  // Counted before Claude is asked, so failed readings count toward the hourly limit too.
+  const row = await env.DB.prepare("INSERT INTO lease_reads (owner_id) VALUES (?) RETURNING id").bind(ownerId).first();
+  const raw = await readLeasePdf(env, bytes);
+  if (!raw) return reply({ ok: false, error: "We couldn't read this lease." }, 502);
+  const found = cleanReading(raw);
+  await env.DB.prepare("UPDATE lease_reads SET found_json = ? WHERE id = ?").bind(JSON.stringify(found), row.id).run();
+  return reply({ ok: true, read_id: row.id, found });
+}
+
+// What Claude found, held to the same rules as typed details. A value that fails a check is dropped (null), never
+// fixed up: the owner types it instead.
+export function cleanReading(raw) {
+  const r = raw && typeof raw === "object" && raw.is_lease !== false ? raw : {};
+  const start = isDate(r.start_date) ? r.start_date : null;
+  const end = isDate(r.end_date) && (!start || r.end_date > start) ? r.end_date : null;
+  const rent = cents(r.monthly_rent);
+  const a = r.address && typeof r.address === "object" ? r.address : {};
+  const country = a.country === "CA" || a.country === "US" ? a.country : null;
+  const region = text(a.region, 2).toUpperCase();
+  const address = {
+    unit_label: text(a.unit, 40) || null,
+    street: text(a.street, 120) || null,
+    city: text(a.city, 80) || null,
+    region: country && ZONES[country][region] ? region : null,
+    postal_code: country ? postalCode(country, a.postal_code) || null : null,
+    country,
+  };
+  const tenants = (Array.isArray(r.tenants) ? r.tenants : []).slice(0, MAX_FOUND_TENANTS).map((t) => {
+    const email = text(t && t.email, 254).toLowerCase();
+    return {
+      first_name: text(t && t.first_name, 60),
+      last_name: text(t && t.last_name, 60),
+      email: email && emailShape(email) ? email : null,
+    };
+  }).filter((t) => t.first_name && t.last_name);
+  const due = r.rent_due_day;
+  return {
+    start_date: start,
+    end_date: end,
+    month_to_month: r.month_to_month === true && !end,
+    total_rent: rent > 0 && rent <= MAX_TOTAL_CENTS ? (rent / 100).toFixed(2) : null,
+    rent_due_day: Number.isInteger(due) && due >= 1 && due <= 31 ? due : null,
+    address: address.street || address.city || address.postal_code ? address : null,
+    tenants,
+  };
 }
 
 // PUT /api/portal/leases/<id>/file: a new version of the PDF. Earlier versions are kept (L8).
@@ -515,7 +601,7 @@ async function checkInvite(request, env) {
 async function ownerOverview(request, env) {
   const { stop, ownerId } = await owner(request, env, false);
   if (stop) return stop;
-  const [properties, leases, files, tenants] = await env.DB.batch([
+  const [properties, leases, files, tenants, reads] = await env.DB.batch([
     env.DB.prepare(
       `SELECT id, unit_label, street, city, region, postal_code, country, currency,
        EXISTS (SELECT 1 FROM leases l WHERE l.property_id = p.id) AS has_lease
@@ -531,6 +617,9 @@ async function ownerOverview(request, env) {
       `SELECT t.id, t.lease_id, t.first_name, t.last_name, t.email, t.rent_cents, t.status, t.joined_at,
        (SELECT max(i.expires_at) FROM tenant_invites i WHERE i.tenant_id = t.id AND i.used_at IS NULL AND i.cancelled_at IS NULL) AS invite_expires_at
        FROM tenants t JOIN leases l ON l.id = t.lease_id WHERE l.owner_id = ? AND t.status != 'cancelled' ORDER BY t.id`
+    ).bind(ownerId),
+    env.DB.prepare(
+      "SELECT lease_id, found_json FROM lease_reads WHERE owner_id = ? AND lease_id IS NOT NULL AND found_json IS NOT NULL"
     ).bind(ownerId),
   ]);
   const now = nowIso();
@@ -552,10 +641,20 @@ async function ownerOverview(request, env) {
         tenants: mine,
         shares_cents: shares,
         shares_match: shares === l.total_rent_cents,
+        // What was read from the lease PDF (cleaned when it was read), offered in the property and tenant steps.
+        found: readingOf(reads.results.find((x) => x.lease_id === l.id)),
       };
     }),
   });
 }
+
+const readingOf = (row) => {
+  try {
+    return row ? JSON.parse(row.found_json) : null;
+  } catch {
+    return null;
+  }
+};
 
 // GET /api/portal/tenant: the signed-in tenant's leases. Each shows only the tenant's own share, never a co-tenant's
 // name, email or share (C11).

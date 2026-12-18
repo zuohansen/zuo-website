@@ -19,6 +19,7 @@
 //   GCAL_ID         optional: the ID of the "Prospect Horizon site visits" calendar shared with that account
 //   FIREBASE_SA_KEY the JSON key of the Firebase sign-in service account, for the tenant portal (a secret; see portal.js)
 //   GOOGLE_PLACES_KEY optional: a Places API (New) key, for address suggestions on the contact form (a secret; see address.js)
+//   ANTHROPIC_API_KEY optional: a Claude API key, for reading lease PDFs on the owner page (a secret; see leaseReader.js)
 // Bindings, set in wrangler.jsonc:
 //   DB          the database that keeps the leads, the jobs, the vendors and their answers
 //   LEAD_EMAIL  Cloudflare's email sender, which only sends to addresses confirmed in Email Routing

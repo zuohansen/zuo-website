@@ -67,7 +67,7 @@ export async function idToken(claims = {}, { kid = "test-key-1", header = {}, ke
 
 // Answers every outside request. users: Firebase's user records by ID. Returns what the tests can check.
 export function fakeOutside({ users = {} } = {}) {
-  const seen = { calls: [], emails: [], updates: [], created: [], users: { ...users } };
+  const seen = { calls: [], emails: [], updates: [], created: [], users: { ...users }, claude: [], claudeAnswer: { found: {} } };
   vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init = {}) => {
     const url = typeof input === "string" ? input : input.url;
     const body = typeof init.body === "string" ? init.body : init.body ? String(init.body) : "";
@@ -99,6 +99,20 @@ export function fakeOutside({ users = {} } = {}) {
         seen.updates.push(j);
         return Response.json({ localId: j.localId });
       }
+    }
+    // Anthropic's API, for reading lease PDFs. claudeAnswer: { found } (the JSON Claude gives back, or text),
+    // { status, type } for an error, or { stop_reason } for a reply that stopped early.
+    if (url.startsWith("https://api.anthropic.com/v1/messages")) {
+      const request = JSON.parse(body);
+      seen.claude.push({ url, headers: new Headers(init.headers), body: request });
+      const a = seen.claudeAnswer;
+      if (a.status) return Response.json({ type: "error", error: { type: a.type || "api_error", message: "test" } }, { status: a.status });
+      const text = typeof a.found === "string" ? a.found : JSON.stringify(a.found);
+      return Response.json({
+        id: "msg_test", type: "message", role: "assistant", model: request.model,
+        content: [{ type: "thinking", thinking: "", signature: "sig" }, { type: "text", text }],
+        stop_reason: a.stop_reason || "end_turn", stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 },
+      });
     }
     if (url === "https://api.resend.com/emails") {
       seen.emails.push(JSON.parse(body));
@@ -134,6 +148,7 @@ export async function resetPortal() {
   await env.DB.batch([
     env.DB.prepare("DELETE FROM tenant_invites"),
     env.DB.prepare("DELETE FROM tenants"),
+    env.DB.prepare("DELETE FROM lease_reads"),
     env.DB.prepare("DELETE FROM lease_files"),
     env.DB.prepare("DELETE FROM leases"),
     env.DB.prepare("DELETE FROM properties"),

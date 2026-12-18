@@ -1,7 +1,8 @@
 // The signed-in owner's home on /owners (milestone 2, board card #9). The lease comes first (Hansen, 2026-12-14): the
 // owner adds the signed lease as a PDF with its dates and total rent, attaches its property (one of theirs, or a new
 // one), then invites the tenants, each with their own monthly share. The server (worker/leases.js) checks
-// everything again; nothing here is trusted.
+// everything again; nothing here is trusted. Choosing the PDF also has Claude read it (Hansen, 2026-12-18): what it
+// finds fills the empty fields here, then the property and the tenants' names, for the owner to check.
 
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { FileTrigger, Form, Link as AriaLink, isFileDropItem, type DropItem } from "react-aria-components";
@@ -25,9 +26,20 @@ type Tenant = {
   id: number; first_name: string; last_name: string; email: string; rent_cents: number;
   status: "invited" | "active" | "expired"; invite_expires_at: string | null;
 };
+/** What was read from the lease PDF, already checked by the server (cleanReading in worker/leases.js). */
+type FoundAddress = {
+  unit_label: string | null; street: string | null; city: string | null; region: string | null;
+  postal_code: string | null; country: "CA" | "US" | null;
+};
+type FoundTenant = { first_name: string; last_name: string; email: string | null };
+type Found = {
+  start_date: string | null; end_date: string | null; month_to_month: boolean; total_rent: string | null;
+  rent_due_day: number | null; address: FoundAddress | null; tenants: FoundTenant[];
+};
 type Lease = {
   id: number; property_id: number | null; start_date: string; end_date: string | null; total_rent_cents: number;
   status: "draft" | "active" | "ended"; files: LeaseFile[]; tenants: Tenant[]; shares_cents: number; shares_match: boolean;
+  found: Found | null;
 };
 type Overview = { properties: Property[]; leases: Lease[] };
 type Note = { message: string; kind: StatusKind };
@@ -51,6 +63,12 @@ async function putPdf(path: string, file: File, details: Record<string, string> 
     return { ok: false, status: 0, data: { error: "Check your connection and try again." } as Record<string, unknown> };
   }
 }
+
+const ordinal = (n: number) =>
+  `${n}${n % 10 === 1 && n !== 11 ? "st" : n % 10 === 2 && n !== 12 ? "nd" : n % 10 === 3 && n !== 13 ? "rd" : "th"}`;
+const andList = (items: string[]) =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+const squash = (v: string | null | undefined) => (v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const pdfProblem = (file: File | null) =>
   !file ? "Choose the signed lease as a PDF." :
@@ -121,6 +139,51 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
+  const [readNote, setReadNote] = useState<Note>(none);
+  const [readFor, setReadFor] = useState<{ file: File; id: number } | null>(null);
+  const chosen = useRef<File | null>(null);
+  const typed = useRef({ start, end, rent, monthToMonth });
+  typed.current = { start, end, rent, monthToMonth };
+
+  const choose = (f: File | null) => {
+    const bad = f ? pdfProblem(f) : "";
+    setFile(f);
+    chosen.current = f;
+    setErrors((e) => ({ ...e, file: bad }));
+    setReadNote(none);
+    if (f && !bad) void readLease(f);
+  };
+
+  // Has Claude read the lease, then fills only the fields the owner hasn't typed in.
+  const readLease = async (f: File) => {
+    setReadNote({ message: "Reading the lease. This can take up to a minute.", kind: "working" });
+    const res = await putPdf("/api/portal/leases/read", f);
+    if (chosen.current !== f) return; // another file was chosen, or the lease was added, meanwhile
+    if (res.status === 503 && res.data.error === "reading_off") return setReadNote(none);
+    if (!res.ok) return setReadNote({ message: "We couldn't read this lease. Type its details below.", kind: "preview" });
+    const found = res.data.found as Found;
+    setReadFor({ file: f, id: Number(res.data.read_id) });
+    const now = typed.current;
+    const filled: string[] = [];
+    if (found.start_date && !now.start) { setStart(found.start_date); filled.push("start_date"); }
+    if (!now.end && !now.monthToMonth) {
+      if (found.end_date) { setEnd(found.end_date); filled.push("end_date"); }
+      else if (found.month_to_month) { setMonthToMonth(true); filled.push("end_date"); }
+    }
+    if (found.total_rent && !now.rent.trim()) { setRent(found.total_rent); filled.push("total_rent"); }
+    setErrors((e) => ({ ...e, ...Object.fromEntries(filled.map((k) => [k, ""])) }));
+    track("portal_lease_read", { filled: filled.length, address: Boolean(found.address), tenants: found.tenants.length });
+    const due = found.rent_due_day && found.rent_due_day !== 1
+      ? ` The lease says rent is due on the ${ordinal(found.rent_due_day)}. The portal collects rent on the 1st.` : "";
+    const later = found.address || found.tenants.length ? " After you add it, we'll fill in its property and tenants too." : "";
+    if (filled.length) {
+      return setReadNote({ message: `We filled in what we found in the lease. Check each detail before you add it.${later}${due}`, kind: "success" });
+    }
+    if (found.start_date || found.end_date || found.month_to_month || found.total_rent || later) {
+      return setReadNote({ message: `We read the lease.${later}${due}`, kind: "success" });
+    }
+    setReadNote({ message: "We couldn't find the lease's details in this PDF. Type them below.", kind: "preview" });
+  };
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -138,6 +201,7 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
       "X-Lease-Start": start,
       "X-Lease-End": monthToMonth ? "" : end,
       "X-Lease-Rent": rent.trim(),
+      "X-Lease-Read": readFor && readFor.file === file ? String(readFor.id) : "",
     });
     setBusy(false);
     if (!res.ok) {
@@ -146,7 +210,8 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
       return setNote({ message, kind: "error" });
     }
     track("portal_lease_added");
-    setFile(null); setStart(""); setEnd(""); setRent(""); setMonthToMonth(false);
+    chosen.current = null;
+    setFile(null); setStart(""); setEnd(""); setRent(""); setMonthToMonth(false); setReadFor(null); setReadNote(none);
     setNote({ message: "Lease added. Next, attach its property below.", kind: "success" });
     await onAdded();
   };
@@ -155,8 +220,8 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
     <Card title={first ? "Add your first lease" : "Add a lease"}>
       <p>Start with the signed lease. Then attach its property and invite your tenants.</p>
       <Form className={portalFormClass} validationBehavior="aria" onSubmit={onSubmit}>
-        <PdfPicker id="l-file" label="Signed lease (PDF, up to 20 MB)" file={file} error={errors.file || ""}
-          onChoose={(f) => { setFile(f); setErrors((e) => ({ ...e, file: f ? pdfProblem(f) : "" })); }} />
+        <PdfPicker id="l-file" label="Signed lease (PDF, up to 20 MB)" file={file} error={errors.file || ""} onChoose={choose} />
+        <StatusMessage kind={readNote.kind} compact>{readNote.message}</StatusMessage>
         <FieldRow cols={2}>
           <InputField id="l-start" label="Start date" value={start} onChange={setStart} error={errors.start_date}
             isRequired inputProps={{ type: "date" }} />
@@ -245,9 +310,29 @@ function LeaseFiles({ lease, reload }: { lease: Lease; reload: () => Promise<voi
 
 /* ---------- Attach the property ---------- */
 
+/** The owner's property at the lease's address: one property, "several" in that building, or null for none. */
+function matchProperty(a: FoundAddress, properties: Property[]): Property | "several" | null {
+  const number = (street: string | null) => (street || "").trim().match(/^\d+[a-z]?\b/i)?.[0].toLowerCase() || "";
+  const postal = (v: string | null, country: string | null) => (country === "US" ? squash(v).slice(0, 5) : squash(v));
+  if (!a.postal_code || !number(a.street)) return null;
+  const building = properties.filter((p) =>
+    p.country === a.country && postal(p.postal_code, p.country) === postal(a.postal_code, a.country) &&
+    number(p.street) === number(a.street));
+  if (!building.length) return null;
+  const unit = squash(a.unit_label);
+  const sameUnit = building.filter((p) => {
+    const theirs = squash(p.unit_label);
+    return theirs === unit || Boolean(unit && theirs && (theirs.includes(unit) || unit.includes(theirs)));
+  });
+  if (sameUnit.length === 1) return sameUnit[0];
+  return building.length === 1 && !unit ? building[0] : "several";
+}
+
 function AttachProperty({ lease, properties, reload }: { lease: Lease; properties: Property[]; reload: () => Promise<void> }) {
-  const [choice, setChoice] = useState<string | null>(null);
-  const [adding, setAdding] = useState(!properties.length);
+  const address = lease.found?.address || null;
+  const [match] = useState(() => (address ? matchProperty(address, properties) : null));
+  const [choice, setChoice] = useState<string | null>(match && match !== "several" ? String(match.id) : null);
+  const [adding, setAdding] = useState(!properties.length || Boolean(address && !match));
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
   const n = useId();
@@ -266,6 +351,12 @@ function AttachProperty({ lease, properties, reload }: { lease: Lease; propertie
     <div className="grid gap-3 border-t border-line pt-4">
       <h3 className={subClass}>Attach the property</h3>
       <p>Which property is this lease for?</p>
+      {!adding && match && match !== "several" && choice === String(match.id) ? (
+        <StatusMessage kind="success" compact>The lease names this property, so we chose it.</StatusMessage>
+      ) : null}
+      {!adding && match === "several" && address?.street ? (
+        <StatusMessage kind="preview" compact>{`The lease is for ${placeLabel({ unit_label: address.unit_label || "", street: address.street, city: address.city || "" })}.`}</StatusMessage>
+      ) : null}
       {properties.length && !adding ? (
         <Form className="grid gap-3" validationBehavior="aria"
           onSubmit={(e) => { e.preventDefault(); if (choice) void attach(Number(choice)); else setNote({ message: "Choose a property.", kind: "error" }); }}>
@@ -277,7 +368,7 @@ function AttachProperty({ lease, properties, reload }: { lease: Lease; propertie
           </div>
         </Form>
       ) : (
-        <PropertyForm submitLabel="Add and attach" busyText="Adding the property…"
+        <PropertyForm submitLabel="Add and attach" busyText="Adding the property…" initial={address}
           onSaved={async (p) => { track("portal_property_added"); await attach(p.id); }}
           onCancel={properties.length ? () => setAdding(false) : undefined} />
       )}
@@ -286,10 +377,14 @@ function AttachProperty({ lease, properties, reload }: { lease: Lease; propertie
   );
 }
 
-function PropertyForm({ onSaved, onCancel, submitLabel, busyText }: {
+function PropertyForm({ onSaved, onCancel, submitLabel, busyText, initial }: {
   onSaved: (p: Property) => Promise<void>; onCancel?: () => void; submitLabel: string; busyText: string;
+  initial?: FoundAddress | null;
 }) {
-  const [f, setF] = useState({ unit_label: "", street: "", city: "", country: "CA", region: "", postal_code: "" });
+  const [f, setF] = useState({
+    unit_label: initial?.unit_label || "", street: initial?.street || "", city: initial?.city || "",
+    country: (initial?.country || "CA") as string, region: initial?.region || "", postal_code: initial?.postal_code || "",
+  });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
@@ -315,6 +410,9 @@ function PropertyForm({ onSaved, onCancel, submitLabel, busyText }: {
 
   return (
     <Form className={portalFormClass} validationBehavior="aria" onSubmit={onSubmit}>
+      {initial ? (
+        <StatusMessage kind="success" compact>We filled in the address from the lease. Check it before you add it.</StatusMessage>
+      ) : null}
       <FieldRow cols={2}>
         <SelectField id={`p-country-${n}`} label="Country" value={f.country} options={COUNTRIES} error={errors.country}
           onChange={(v) => setF((old) => ({ ...old, country: v ?? "CA", region: "" }))} />
@@ -392,14 +490,29 @@ function Tenants({ lease, currency, reload }: { lease: Lease; currency: string; 
         </StatusMessage>
       ) : null}
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
-      <InviteForm lease={lease} reload={reload} />
+      <InviteForm lease={lease} reload={reload} pending={notInvited(lease)} />
     </div>
   );
 }
 
-function InviteForm({ lease, reload }: { lease: Lease; reload: () => Promise<void> }) {
+/** The tenants named in the lease PDF who haven't been invited yet, matched by email or by name. */
+const notInvited = (lease: Lease) =>
+  (lease.found?.tenants || []).filter((n) => !lease.tenants.some((t) =>
+    (n.email && t.email.toLowerCase() === n.email) ||
+    (squash(t.first_name) === squash(n.first_name) && squash(t.last_name) === squash(n.last_name))));
+
+function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Promise<void>; pending: FoundTenant[] }) {
   const empty = { first_name: "", last_name: "", email: "", rent: "" };
-  const [f, setF] = useState(empty);
+  const next = pending[0];
+  const fromLease = (t?: FoundTenant) => (t ? { ...empty, first_name: t.first_name, last_name: t.last_name, email: t.email || "" } : empty);
+  const [f, setF] = useState(() => fromLease(next));
+  // After an invite goes out, the next tenant named in the lease fills the empty form.
+  const nextKey = next ? `${next.first_name}|${next.last_name}|${next.email || ""}` : "";
+  useEffect(() => {
+    setF((old) => (Object.values(old).every((v) => !v) ? fromLease(next) : old));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nextKey]);
+  const fromThePdf = Boolean(next && f.first_name === next.first_name && f.last_name === next.last_name);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
@@ -432,6 +545,12 @@ function InviteForm({ lease, reload }: { lease: Lease; reload: () => Promise<voi
   return (
     <Form className={`${portalFormClass} rounded-lg bg-tint p-4`} validationBehavior="aria" onSubmit={onSubmit}>
       <h4 className="font-semibold">Invite a tenant</h4>
+      {fromThePdf && next ? (
+        <p className="text-sm text-muted">
+          {`From the lease: ${next.first_name} ${next.last_name}. Add their ${next.email ? "" : "email and "}monthly share.`}
+          {pending.length > 1 ? ` Still to invite: ${andList(pending.slice(1).map((t) => `${t.first_name} ${t.last_name}`))}.` : ""}
+        </p>
+      ) : null}
       <FieldRow cols={2}>
         <InputField id={`i-first-${n}`} label="First name" value={f.first_name} onChange={set("first_name")}
           error={errors.first_name} isRequired maxLength={60} inputRef={firstRef} autoComplete="off" />

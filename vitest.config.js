@@ -25,6 +25,7 @@ export default defineConfig({
           FIREBASE_SA_KEY: TEST_SA_KEY,
           RESEND_API_KEY: "re_test_not_a_real_key",
           GOOGLE_PLACES_KEY: "places_test_not_a_real_key",
+          ANTHROPIC_API_KEY: "sk-ant-test-not-a-real-key",
         },
       },
     }),

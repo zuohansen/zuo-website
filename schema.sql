@@ -233,6 +233,17 @@ CREATE TABLE IF NOT EXISTS lease_files (
   UNIQUE (lease_id, version)
 );
 
+-- What Claude read from a lease PDF when the owner chose it (Hansen, 2026-12-18): the dates, total rent, address and
+-- tenants' names, as JSON, offered for the owner to check. It joins its lease when the owner adds the lease. A
+-- reading that never joins a lease is deleted after a day. The rows also count each owner's readings per hour.
+CREATE TABLE IF NOT EXISTS lease_reads (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  owner_id   INTEGER NOT NULL REFERENCES owners(id),
+  lease_id   INTEGER REFERENCES leases(id),
+  found_json TEXT,
+  created_at TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
+);
+
 -- A tenant on a lease, with their own monthly share. status: 'invited', 'active' (accepted, account_id set) or
 -- 'cancelled'. One row per email per lease; inviting the same email again replaces the old link.
 CREATE TABLE IF NOT EXISTS tenants (
