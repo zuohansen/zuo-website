@@ -12,6 +12,7 @@ import { phoneLinkClass } from "./shared";
 type TenantLease = {
   lease_id: number; start_date: string; end_date: string | null; rent_cents: number; unit_label: string; street: string;
   city: string; region: string; postal_code: string; currency: string; landlord: string; lease_version: number | null;
+  joint: number; total_rent_cents: number; // joint: every tenant owes the whole rent (Hansen, 2026-12-18)
 };
 
 export function TenantDashboard() {
@@ -36,7 +37,11 @@ export function TenantDashboard() {
             {l.city}, {l.region} {l.postal_code}. Landlord: {l.landlord || "your landlord"}.
           </p>
           <p className="text-lg">
-            Your share of the rent: <strong>{money(l.rent_cents)} {l.currency}</strong> a month, due on the 1st.
+            {l.joint ? (
+              <>Rent: <strong>{money(l.total_rent_cents)} {l.currency}</strong> a month, due on the 1st. Every tenant on the lease owes the whole rent.</>
+            ) : (
+              <>Your share of the rent: <strong>{money(l.rent_cents)} {l.currency}</strong> a month, due on the 1st.</>
+            )}
           </p>
           <p>{leaseDates(l.start_date, l.end_date)}.</p>
           {l.lease_version ? (

@@ -18,7 +18,7 @@ const words = nullable({ type: "string" });
 const LEASE_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["is_lease", "start_date", "end_date", "month_to_month", "monthly_rent", "rent_due_day", "address", "tenants"],
+  required: ["is_lease", "start_date", "end_date", "month_to_month", "monthly_rent", "rent_due_day", "joint", "address", "tenants"],
   properties: {
     is_lease: { type: "boolean" },
     start_date: words,
@@ -26,6 +26,7 @@ const LEASE_SCHEMA = {
     month_to_month: { type: "boolean" },
     monthly_rent: words,
     rent_due_day: nullable({ type: "integer" }),
+    joint: nullable({ type: "boolean" }),
     address: nullable({
       type: "object",
       additionalProperties: false,
@@ -66,6 +67,9 @@ empty values everywhere else.
 services the lease lists as part of the rent. Digits with two decimals and no currency sign, like "2450.00". Leave out \
 deposits and one-time charges. null when the rent isn't stated as a monthly amount.
 - rent_due_day: the day of the month the rent is due, like 1 for the first.
+- joint: true when the lease says the tenants are jointly, or jointly and severally, responsible for the rent or the \
+lease, so each tenant owes the whole rent. false when it says each tenant owes only their own part of the rent. null \
+when the lease doesn't say.
 - address: the rented unit's address. unit: the unit, suite or apartment label as written, like "Main", "Basement" or \
 "2B", or null. street: the street number and name, without the unit. region: the two-letter province or state code, \
 like "ON" or "GA". postal_code: as written. country: "CA" for Canada or "US" for the United States.

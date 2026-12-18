@@ -215,6 +215,10 @@ CREATE TABLE IF NOT EXISTS leases (
   start_date       TEXT    NOT NULL,
   end_date         TEXT,
   total_rent_cents INTEGER NOT NULL,
+  -- How the tenants owe the rent (Hansen, 2026-12-18): 1 = every tenant owes the whole rent (joint tenancy),
+  -- 0 = each tenant owes only their share. Added to existing databases with:
+  -- ALTER TABLE leases ADD COLUMN joint INTEGER NOT NULL DEFAULT 0 CHECK (joint IN (0, 1))
+  joint            INTEGER NOT NULL DEFAULT 0 CHECK (joint IN (0, 1)),
   created_at       TEXT    NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'))
 );
 CREATE INDEX IF NOT EXISTS leases_owner ON leases (owner_id);

@@ -16,6 +16,7 @@ const GOOD = {
   month_to_month: false,
   monthly_rent: "2450.00",
   rent_due_day: 1,
+  joint: true,
   address: { unit: "Main", street: "1 Test Street", city: "Toronto", region: "ON", postal_code: "m5v2t6", country: "CA" },
   tenants: [
     { first_name: "Avery", last_name: "Sample", email: "Avery.Sample@example.com" },
@@ -67,6 +68,7 @@ describe("R. Reading a lease PDF", () => {
       month_to_month: false,
       total_rent: "2450.00",
       rent_due_day: 1,
+      joint: true,
       address: { unit_label: "Main", street: "1 Test Street", city: "Toronto", region: "ON", postal_code: "M5V 2T6", country: "CA" },
       tenants: [
         { first_name: "Avery", last_name: "Sample", email: "avery.sample@example.com" },
@@ -139,12 +141,18 @@ describe("R. Reading a lease PDF", () => {
       month_to_month: false, // an end date was found, so not month to month
       total_rent: null,
       rent_due_day: null,
+      joint: null,
       address: { unit_label: null, street: "1 Test Street", city: "Toronto", region: null, postal_code: null, country: "CA" },
       tenants: [{ first_name: "Jordan", last_name: "Example", email: null }],
     });
 
     outside.claudeAnswer = { found: { ...GOOD, end_date: "2027-01-01" } }; // ends before it starts
     expect((await json(await read(owner))).found.end_date).toBeNull();
+
+    outside.claudeAnswer = { found: { ...GOOD, joint: false } }; // each tenant owes only their share
+    expect((await json(await read(owner))).found.joint).toBe(false);
+    outside.claudeAnswer = { found: { ...GOOD, joint: "yes" } }; // not a true or false: dropped
+    expect((await json(await read(owner))).found.joint).toBeNull();
 
     outside.claudeAnswer = { found: { ...GOOD, monthly_rent: "60000.00" } }; // over the $50,000 cap
     expect((await json(await read(owner))).found.total_rent).toBeNull();
@@ -157,7 +165,7 @@ describe("R. Reading a lease PDF", () => {
     // A document that isn't a lease gives back nothing at all.
     outside.claudeAnswer = { found: { ...GOOD, is_lease: false } };
     expect((await json(await read(owner))).found).toEqual({
-      start_date: null, end_date: null, month_to_month: false, total_rent: null, rent_due_day: null, address: null, tenants: [],
+      start_date: null, end_date: null, month_to_month: false, total_rent: null, rent_due_day: null, joint: null, address: null, tenants: [],
     });
   });
 

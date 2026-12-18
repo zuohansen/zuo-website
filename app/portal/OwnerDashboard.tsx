@@ -12,9 +12,10 @@ import { FieldRow, InputField, SelectField } from "../components/fields";
 import { Button as KitButton } from "../components/kit/Button";
 import { Checkbox } from "../components/kit/Checkbox";
 import { DropZone } from "../components/kit/DropZone";
+import { Radio, RadioGroup } from "../components/kit/RadioGroup";
 import { StatusMessage, type StatusKind } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
-import { COUNTRIES, REGIONS, fieldErrors, leaseDates, money, placeLabel, send } from "./format";
+import { COUNTRIES, FIELD_MESSAGES, REGIONS, fieldErrors, leaseDates, money, placeLabel, send } from "./format";
 import { busyClass, phoneLinkClass, portalFormClass } from "./shared";
 
 type Property = {
@@ -34,12 +35,12 @@ type FoundAddress = {
 type FoundTenant = { first_name: string; last_name: string; email: string | null };
 type Found = {
   start_date: string | null; end_date: string | null; month_to_month: boolean; total_rent: string | null;
-  rent_due_day: number | null; address: FoundAddress | null; tenants: FoundTenant[];
+  rent_due_day: number | null; joint: boolean | null; address: FoundAddress | null; tenants: FoundTenant[];
 };
 type Lease = {
   id: number; property_id: number | null; start_date: string; end_date: string | null; total_rent_cents: number;
   status: "draft" | "active" | "ended"; files: LeaseFile[]; tenants: Tenant[]; shares_cents: number; shares_match: boolean;
-  found: Found | null;
+  joint: boolean; found: Found | null;
 };
 type Overview = { properties: Property[]; leases: Lease[] };
 type Note = { message: string; kind: StatusKind };
@@ -128,6 +129,16 @@ export function OwnerDashboard() {
   );
 }
 
+/** How the tenants owe the rent (Hansen, 2026-12-18): every tenant owes the whole rent, or each only their share. */
+function RentOwedChoice({ joint, onChange }: { joint: boolean; onChange: (joint: boolean) => void }) {
+  return (
+    <RadioGroup label="How do the tenants owe the rent?" value={joint ? "joint" : "shares"} onChange={(v) => onChange(v === "joint")}>
+      <Radio value="joint">Every tenant owes the whole rent (joint tenancy)</Radio>
+      <Radio value="shares">Each tenant owes only their share</Radio>
+    </RadioGroup>
+  );
+}
+
 /* ---------- Add a lease ---------- */
 
 function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boolean }) {
@@ -136,6 +147,8 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
   const [end, setEnd] = useState("");
   const [monthToMonth, setMonthToMonth] = useState(false);
   const [rent, setRent] = useState("");
+  const [joint, setJoint] = useState(true);
+  const jointChosen = useRef(false); // the owner picked one: a reading doesn't change it
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
@@ -171,6 +184,7 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
       else if (found.month_to_month) { setMonthToMonth(true); filled.push("end_date"); }
     }
     if (found.total_rent && !now.rent.trim()) { setRent(found.total_rent); filled.push("total_rent"); }
+    if (found.joint !== null && !jointChosen.current) setJoint(found.joint);
     setErrors((e) => ({ ...e, ...Object.fromEntries(filled.map((k) => [k, ""])) }));
     track("portal_lease_read", { filled: filled.length, address: Boolean(found.address), tenants: found.tenants.length });
     const due = found.rent_due_day && found.rent_due_day !== 1
@@ -211,6 +225,7 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
       "X-Lease-End": monthToMonth ? "" : end,
       "X-Lease-Rent": rent.trim(),
       "X-Lease-Read": readFor && readFor.file === file ? String(readFor.id) : "",
+      "X-Lease-Joint": joint ? "1" : "0",
     });
     setBusy(false);
     if (!res.ok) {
@@ -221,6 +236,7 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
     track("portal_lease_added");
     chosen.current = null;
     setFile(null); setStart(""); setEnd(""); setRent(""); setMonthToMonth(false); setReadFor(null); setReadNote(none);
+    setJoint(true); jointChosen.current = false;
     setNote({ message: "Lease added. Next, attach its property below.", kind: "success" });
     await onAdded();
   };
@@ -243,6 +259,7 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
         <InputField id="l-rent" label="Total monthly rent" labelNote="(all tenants together)" value={rent} onChange={setRent}
           error={errors.total_rent} isRequired inputProps={{ inputMode: "decimal" }}
           hint="Rent is due on the 1st of each month." />
+        <RentOwedChoice joint={joint} onChange={(j) => { jointChosen.current = true; setJoint(j); }} />
         <Button variant="lamp" type="submit" className={`justify-self-start ${busyClass}`} isDisabled={busy}>
           Add lease
         </Button>
@@ -269,10 +286,28 @@ function LeaseCard({ lease, properties, reload }: { lease: Lease; properties: Pr
         {leaseDates(lease.start_date, lease.end_date)}. Total rent {money(lease.total_rent_cents)}{currency} a month, due on the 1st.
       </p>
       <LeaseFiles lease={lease} reload={reload} />
+      <RentOwed lease={lease} reload={reload} />
       {!property ? <AttachProperty lease={lease} properties={properties} reload={reload} /> : null}
       {property ? <Tenants lease={lease} currency={property.currency} reload={reload} /> : null}
       {property && !lease.end_date ? <EndLease lease={lease} reload={reload} /> : null}
     </Card>
+  );
+}
+
+function RentOwed({ lease, reload }: { lease: Lease; reload: () => Promise<void> }) {
+  const [note, setNote] = useState<Note>(none);
+  const change = async (joint: boolean) => {
+    setNote({ message: "Saving…", kind: "working" });
+    const res = await send(`/api/portal/leases/${lease.id}`, "PATCH", { joint });
+    if (!res.ok) return setNote({ message: String(res.data.error || "That didn't work. Please try again."), kind: "error" });
+    setNote({ message: "Saved.", kind: "success" });
+    await reload();
+  };
+  return (
+    <div className="grid gap-2 border-t border-line pt-4">
+      <RentOwedChoice joint={lease.joint} onChange={(j) => void change(j)} />
+      <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
+    </div>
   );
 }
 
@@ -478,7 +513,7 @@ function Tenants({ lease, currency, reload }: { lease: Lease; currency: string; 
                 <span className={badgeClass}>{statusText(t)}</span>
               </div>
               <span className="text-muted [overflow-wrap:anywhere]">{t.email}</span>
-              <span>Share: {money(t.rent_cents)} {currency} a month</span>
+              {!lease.joint ? <span>Share: {money(t.rent_cents)} {currency} a month</span> : null}
               {t.status !== "active" ? (
                 <div className="flex flex-wrap gap-2 pt-1">
                   <Button variant="quiet" size="sm" type="button" onPress={() => void act(t, "resend")}>Send a new invite</Button>
@@ -491,7 +526,7 @@ function Tenants({ lease, currency, reload }: { lease: Lease; currency: string; 
       ) : (
         <p className="text-muted">No tenants yet. Invite each tenant on the lease below.</p>
       )}
-      {lease.tenants.length ? (
+      {lease.tenants.length && !lease.joint ? (
         <StatusMessage kind={lease.shares_match ? "success" : "preview"} compact>
           {lease.shares_match
             ? `The shares add up to the total rent, ${money(lease.total_rent_cents)}.`
@@ -510,71 +545,145 @@ const notInvited = (lease: Lease) =>
     (n.email && t.email.toLowerCase() === n.email) ||
     (squash(t.first_name) === squash(n.first_name) && squash(t.last_name) === squash(n.last_name))));
 
+const MAX_INVITE_ROWS = 8; // the server takes up to 8 in one send
+type InviteRow = { key: number; first_name: string; last_name: string; email: string; rent: string };
+type RowProblem = { index: number; fields: string[]; error?: string };
+
+/** "2450", "2,450.00" or "$2450.5" as cents, for the running total; 0 when it isn't an amount yet. */
+const toCents = (v: string) => {
+  const s = v.replace(/[$,\s]/g, "");
+  return /^\d+(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : 0;
+};
+
+/** Invites one or more tenants in one send (Hansen, 2026-12-18). On a joint lease no share is asked. */
 function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Promise<void>; pending: FoundTenant[] }) {
-  const empty = { first_name: "", last_name: "", email: "", rent: "" };
-  const next = pending[0];
-  const fromLease = (t?: FoundTenant) => (t ? { ...empty, first_name: t.first_name, last_name: t.last_name, email: t.email || "" } : empty);
-  const [f, setF] = useState(() => fromLease(next));
-  // After an invite goes out, the next tenant named in the lease fills the empty form.
-  const nextKey = next ? `${next.first_name}|${next.last_name}|${next.email || ""}` : "";
-  useEffect(() => {
-    setF((old) => (Object.values(old).every((v) => !v) ? fromLease(next) : old));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nextKey]);
-  const fromThePdf = Boolean(next && f.first_name === next.first_name && f.last_name === next.last_name);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const counter = useRef(0);
+  const blankRow = (t?: FoundTenant): InviteRow =>
+    ({ key: counter.current++, first_name: t?.first_name ?? "", last_name: t?.last_name ?? "", email: t?.email ?? "", rent: "" });
+  const fresh = () => (pending.length ? pending.slice(0, MAX_INVITE_ROWS).map(blankRow) : [blankRow()]);
+  const [rows, setRows] = useState<InviteRow[]>(fresh);
+  const [errors, setErrors] = useState<Record<number, Record<string, string>>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
-  const firstRef = useRef<HTMLInputElement>(null);
   const n = useId();
-  const set = (k: keyof typeof f) => (v: string) => setF((old) => ({ ...old, [k]: v }));
+  const isBlank = (r: InviteRow) => !r.first_name && !r.last_name && !r.email && !r.rent;
+  // After invites go out, the tenants still named in the lease fill the empty form.
+  const pendingKey = pending.map((t) => `${t.first_name}|${t.last_name}|${t.email ?? ""}`).join(";");
+  useEffect(() => {
+    setRows((old) => (old.every(isBlank) ? fresh() : old));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingKey]);
+
+  const set = (key: number, field: Exclude<keyof InviteRow, "key">) => (v: string) =>
+    setRows((old) => old.map((r) => (r.key === key ? { ...r, [field]: v } : r)));
+  const remove = (key: number) => {
+    setRows((old) => old.filter((r) => r.key !== key));
+    setErrors(({ [key]: _gone, ...rest }) => rest);
+  };
+  const add = () => setRows((old) => (old.length < MAX_INVITE_ROWS ? [...old, blankRow()] : old));
+
+  // Shares only: what the shares come to with these invites, against the lease's total rent.
+  const typed = rows.reduce((sum, r) => sum + toCents(r.rent), 0);
+  const withThese = lease.shares_cents + typed;
+  const left = lease.total_rent_cents - lease.shares_cents;
+  const split = () => {
+    const each = Math.floor(left / rows.length);
+    const extra = left - each * rows.length;
+    setRows((old) => old.map((r, i) => ({ ...r, rent: ((each + (i < extra ? 1 : 0)) / 100).toFixed(2) })));
+  };
+  const fieldId = (key: number, field: string) => `i-${field}-${key}-${n}`;
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setBusy(true);
-    setNote({ message: "Sending the invite…", kind: "working" });
-    const res = await send(`/api/portal/leases/${lease.id}/tenants`, "POST", f);
+    setNote({ message: rows.length > 1 ? "Sending the invites…" : "Sending the invite…", kind: "working" });
+    const res = await send(`/api/portal/leases/${lease.id}/tenants`, "POST", {
+      tenants: rows.map(({ key, rent, ...r }) => (lease.joint ? r : { ...r, rent })),
+    });
     setBusy(false);
     if (!res.ok) {
-      const { message, fields } = fieldErrors(res.data);
-      setErrors(fields);
-      return setNote({ message, kind: "error" });
+      const problems = ((res.data.rows as RowProblem[] | undefined) ?? []).filter((p) => rows[p.index]);
+      const byRow: Record<number, Record<string, string>> = {};
+      for (const p of problems) {
+        byRow[rows[p.index].key] = Object.fromEntries(
+          p.fields.map((f) => [f, f === "email" && p.error ? p.error : FIELD_MESSAGES[f] ?? "Check this field."]),
+        );
+      }
+      setErrors(byRow);
+      if (problems[0]) document.getElementById(fieldId(rows[problems[0].index].key, problems[0].fields[0]))?.focus();
+      return setNote({ message: String(res.data.error || "That didn't work. Please try again."), kind: "error" });
     }
-    track("portal_tenant_invited");
+    track("portal_tenant_invited", { count: rows.length });
+    const names = andList(rows.map((r) => r.first_name.trim()));
     setErrors({});
     setNote({
-      message: `We emailed ${f.first_name} an invite from accounts@prospecthorizon.properties.${res.data.warning ? ` ${res.data.warning}` : ""}`,
+      message: `We emailed ${names} ${rows.length > 1 ? "invites" : "an invite"} from accounts@prospecthorizon.properties.${res.data.warning ? ` ${res.data.warning}` : ""}`,
       kind: "success",
     });
-    setF(empty);
+    setRows([blankRow()]);
     await reload();
-    firstRef.current?.focus();
   };
 
+  const fromLease = pending.filter((t) => rows.some((r) => r.first_name === t.first_name && r.last_name === t.last_name));
   return (
     <Form className={`${portalFormClass} rounded-lg bg-tint p-4`} validationBehavior="aria" onSubmit={onSubmit}>
-      <h4 className="font-semibold">Invite a tenant</h4>
-      {fromThePdf && next ? (
+      <h4 className="font-semibold">Invite tenants</h4>
+      {fromLease.length ? (
         <p className="text-sm text-muted">
-          {`From the lease: ${next.first_name} ${next.last_name}. Add their ${next.email ? "" : "email and "}monthly share.`}
-          {pending.length > 1 ? ` Still to invite: ${andList(pending.slice(1).map((t) => `${t.first_name} ${t.last_name}`))}.` : ""}
+          {`From the lease: ${andList(fromLease.map((t) => `${t.first_name} ${t.last_name}`))}. Add ${fromLease.length > 1 ? "each one's" : "their"} email${lease.joint ? "" : " and monthly share"}.`}
         </p>
       ) : null}
-      <FieldRow cols={2}>
-        <InputField id={`i-first-${n}`} label="First name" value={f.first_name} onChange={set("first_name")}
-          error={errors.first_name} isRequired maxLength={60} inputRef={firstRef} autoComplete="off" />
-        <InputField id={`i-last-${n}`} label="Last name" value={f.last_name} onChange={set("last_name")}
-          error={errors.last_name} isRequired maxLength={60} autoComplete="off" />
-      </FieldRow>
-      <FieldRow cols={2}>
-        <InputField id={`i-email-${n}`} label="Email" type="email" value={f.email} onChange={set("email")}
-          error={errors.email} isRequired maxLength={200} autoComplete="off"
-          inputProps={{ autoCapitalize: "off", spellCheck: "false" }} />
-        <InputField id={`i-rent-${n}`} label="Monthly share" value={f.rent} onChange={set("rent")} error={errors.rent}
-          isRequired inputProps={{ inputMode: "decimal" }} />
-      </FieldRow>
+      {rows.map((r, i) => {
+        const e = errors[r.key] ?? {};
+        const email = (
+          <InputField id={fieldId(r.key, "email")} label="Email" type="email" value={r.email} onChange={set(r.key, "email")}
+            error={e.email} isRequired maxLength={200} autoComplete="off"
+            inputProps={{ autoCapitalize: "off", spellCheck: "false" }} />
+        );
+        return (
+          <div key={r.key} role="group" aria-label={`Tenant ${i + 1}`}
+            className={`grid gap-3 ${i ? "border-t border-line pt-4" : ""}`}>
+            {rows.length > 1 ? (
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold">Tenant {i + 1}</span>
+                <Button variant="quiet" size="sm" type="button" onPress={() => remove(r.key)}>Remove</Button>
+              </div>
+            ) : null}
+            <FieldRow cols={2}>
+              <InputField id={fieldId(r.key, "first_name")} label="First name" value={r.first_name} onChange={set(r.key, "first_name")}
+                error={e.first_name} isRequired maxLength={60} autoComplete="off" />
+              <InputField id={fieldId(r.key, "last_name")} label="Last name" value={r.last_name} onChange={set(r.key, "last_name")}
+                error={e.last_name} isRequired maxLength={60} autoComplete="off" />
+            </FieldRow>
+            {lease.joint ? email : (
+              <FieldRow cols={2}>
+                {email}
+                <InputField id={fieldId(r.key, "rent")} label="Monthly share" value={r.rent} onChange={set(r.key, "rent")}
+                  error={e.rent} isRequired inputProps={{ inputMode: "decimal" }} />
+              </FieldRow>
+            )}
+          </div>
+        );
+      })}
+      <div className="flex flex-wrap gap-2">
+        {rows.length < MAX_INVITE_ROWS ? (
+          <Button variant="quiet" size="sm" type="button" onPress={add}>Add another tenant</Button>
+        ) : null}
+        {!lease.joint && left > 0 ? (
+          <Button variant="quiet" size="sm" type="button" onPress={split}>
+            {lease.shares_cents > 0 ? "Split the rest of the rent evenly" : "Split the rent evenly"}
+          </Button>
+        ) : null}
+      </div>
+      {!lease.joint && typed > 0 ? (
+        <StatusMessage kind={withThese === lease.total_rent_cents ? "success" : "preview"} compact>
+          {withThese === lease.total_rent_cents
+            ? `With these invites, the shares add up to the total rent, ${money(lease.total_rent_cents)}.`
+            : `With these invites, the shares add up to ${money(withThese)}. The total rent is ${money(lease.total_rent_cents)}.`}
+        </StatusMessage>
+      ) : null}
       <Button variant="lamp" type="submit" className={`justify-self-start ${busyClass}`} isDisabled={busy}>
-        Send invite
+        {rows.length > 1 ? `Send ${rows.length} invites` : "Send invite"}
       </Button>
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
     </Form>

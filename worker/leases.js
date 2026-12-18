@@ -15,6 +15,7 @@ const LEASE_UPLOADS_PER_HOUR = 20; // per owner
 const LEASE_READS_PER_HOUR = 20; // per owner: each reading is a paid call to Anthropic's API
 const MAX_FOUND_TENANTS = 8;
 const INVITES_PER_HOUR = 20; // per owner (test C10)
+const MAX_INVITES_AT_ONCE = 8; // tenants in one send from the invite form
 const INVITE_DAYS = 7;
 const MAX_SHARE_CENTS = 20000_00; // a tenant's share: up to $20,000 a month (test C3)
 const MAX_TOTAL_CENTS = 50000_00; // a lease's total rent: up to $50,000 a month
@@ -264,7 +265,8 @@ function pdfName(raw) {
 }
 
 // PUT /api/portal/leases, with the PDF as the body and the details in headers: X-Lease-Start, X-Lease-End (empty for
-// month to month), X-Lease-Rent (the total monthly rent) and X-File-Name. Creates a draft lease, version 1 (L1).
+// month to month), X-Lease-Rent (the total monthly rent), X-Lease-Joint ("1" when every tenant owes the whole rent,
+// "0" or absent when each owes only their share) and X-File-Name. Creates a draft lease, version 1 (L1).
 async function addLease(request, env) {
   const { stop, ownerId } = await owner(request, env, true);
   if (stop) return stop;
@@ -273,9 +275,10 @@ async function addLease(request, env) {
   if (fields) return fieldsWrong(fields); // checked before the file is stored
   const { stored, stop: bad } = await storePdf(request, env, ownerId);
   if (bad) return bad;
+  const joint = h.get("X-Lease-Joint") === "1" ? 1 : 0;
   const row = await env.DB.prepare(
-    "INSERT INTO leases (owner_id, start_date, end_date, total_rent_cents) VALUES (?, ?, ?, ?) RETURNING id"
-  ).bind(ownerId, lease.start_date, lease.end_date, lease.total_rent_cents).first();
+    "INSERT INTO leases (owner_id, start_date, end_date, total_rent_cents, joint) VALUES (?, ?, ?, ?, ?) RETURNING id"
+  ).bind(ownerId, lease.start_date, lease.end_date, lease.total_rent_cents, joint).first();
   await env.DB.prepare("INSERT INTO lease_files (lease_id, version, r2_key, file_name, size) VALUES (?, 1, ?, ?, ?)")
     .bind(row.id, stored.key, stored.name, stored.size).run();
   // What was read from this PDF, if the owner let us read it, stays with the lease for the property and tenant steps.
@@ -284,7 +287,7 @@ async function addLease(request, env) {
     await env.DB.prepare("UPDATE lease_reads SET lease_id = ? WHERE id = ? AND owner_id = ? AND lease_id IS NULL")
       .bind(row.id, readId, ownerId).run();
   }
-  return reply({ ok: true, lease: { id: row.id, status: "draft", ...lease } });
+  return reply({ ok: true, lease: { id: row.id, status: "draft", joint: Boolean(joint), ...lease } });
 }
 
 /* ---------- Reading a lease ---------- */
@@ -354,6 +357,7 @@ export function cleanReading(raw) {
     month_to_month: r.month_to_month === true && !end,
     total_rent: rent > 0 && rent <= MAX_TOTAL_CENTS ? (rent / 100).toFixed(2) : null,
     rent_due_day: Number.isInteger(due) && due >= 1 && due <= 31 ? due : null,
+    joint: typeof r.joint === "boolean" ? r.joint : null,
     address: address.street || address.city || address.postal_code ? address : null,
     tenants,
   };
@@ -374,8 +378,9 @@ async function replaceLeaseFile(request, env, id) {
   return reply({ ok: true, version: row.version });
 }
 
-// PATCH /api/portal/leases/<id> { property_id?, start_date?, end_date?, total_rent? }. Attaches the property (the
-// lease stops being a draft), changes the dates (for example, ending a month-to-month lease) or the total rent.
+// PATCH /api/portal/leases/<id> { property_id?, start_date?, end_date?, total_rent?, joint? }. Attaches the property
+// (the lease stops being a draft), changes the dates (for example, ending a month-to-month lease), the total rent, or
+// how the tenants owe the rent (joint: true when every tenant owes the whole rent).
 async function editLease(request, env, id) {
   const { stop, ownerId } = await owner(request, env, true);
   if (stop) return stop;
@@ -405,10 +410,11 @@ async function editLease(request, env, id) {
       return fieldsWrong(["start_date", "end_date"], "These dates overlap another lease on this property.");
     }
   }
+  const joint = "joint" in body ? (body.joint ? 1 : 0) : lease.joint;
   await env.DB.prepare(
-    "UPDATE leases SET property_id = ?, start_date = ?, end_date = ?, total_rent_cents = ? WHERE id = ? AND owner_id = ?"
-  ).bind(propertyId, next.start_date, next.end_date, next.total_rent_cents, id, ownerId).run();
-  return reply({ ok: true, lease: { id, property_id: propertyId, status: propertyId ? "active" : "draft", ...next } });
+    "UPDATE leases SET property_id = ?, start_date = ?, end_date = ?, total_rent_cents = ?, joint = ? WHERE id = ? AND owner_id = ?"
+  ).bind(propertyId, next.start_date, next.end_date, next.total_rent_cents, joint, id, ownerId).run();
+  return reply({ ok: true, lease: { id, property_id: propertyId, status: propertyId ? "active" : "draft", joint: Boolean(joint), ...next } });
 }
 
 // GET /api/portal/leases/<id>/file?v=<version>: the lease PDF, for its owner and its own tenants only. Everyone else,
@@ -445,49 +451,90 @@ async function downloadLease(request, url, env, id) {
 
 // POST /api/portal/leases/<id>/tenants { first_name, last_name, email, rent }. Invites a tenant onto a lease with
 // a property. Inviting the same email again updates the tenant and replaces the old link (C4).
-async function inviteTenant(request, env, ctx, leaseId) {
-  const { stop, ownerId, account } = await owner(request, env, true);
-  if (stop) return stop;
-  const lease = await env.DB.prepare("SELECT id, property_id FROM leases WHERE id = ? AND owner_id = ?")
-    .bind(leaseId, ownerId).first();
-  if (!lease) return notFound();
-  if (!lease.property_id) return reply({ ok: false, error: "Attach the property to the lease first." }, 409);
-  const body = await readJson(request);
-  if (!body) return reply({ ok: false, error: "Send JSON." }, 400);
+// One tenant's invite details, checked. Gives back { tenant } or { fields } naming each field to fix. wholeRent: on a
+// lease where every tenant owes the whole rent, the lease's total, used as each tenant's amount; no share is asked.
+function checkTenant(body, wholeRent = null) {
+  const b = body && typeof body === "object" && !Array.isArray(body) ? body : {};
   const t = {
-    first_name: text(body.first_name, 60),
-    last_name: text(body.last_name, 60),
-    email: text(body.email, 200).toLowerCase(),
-    rent_cents: cents(body.rent),
+    first_name: text(b.first_name, 60),
+    last_name: text(b.last_name, 60),
+    email: text(b.email, 200).toLowerCase(),
+    rent_cents: wholeRent ?? cents(b.rent),
   };
   const fields = [];
   if (!t.first_name) fields.push("first_name");
   if (!t.last_name) fields.push("last_name");
   if (!emailShape(t.email)) fields.push("email");
-  if (!(t.rent_cents > 0 && t.rent_cents <= MAX_SHARE_CENTS)) fields.push("rent");
-  if (fields.length) return fieldsWrong(fields);
-  const existing = await env.DB.prepare("SELECT id, status FROM tenants WHERE lease_id = ? AND email = ?")
-    .bind(leaseId, t.email).first();
-  if (existing && existing.status === "active") {
-    return fieldsWrong(["email"], "This tenant has already joined the lease.");
-  }
-  if (await tooManyInvites(env, ownerId)) return reply({ ok: false, error: "Too many invites this hour. Try again later." }, 429);
-  const tenant = await env.DB.prepare(
-    `INSERT INTO tenants (lease_id, first_name, last_name, email, rent_cents) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT (lease_id, email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name,
-       rent_cents = excluded.rent_cents, status = 'invited'
-     RETURNING id`
-  ).bind(leaseId, t.first_name, t.last_name, t.email, t.rent_cents).first();
-  const sent = await sendInvite(env, ctx, request, tenant.id, account);
-  return reply({ ok: true, tenant: { id: tenant.id, status: "invited", ...t }, ...(await sharesCheck(env, leaseId)), ...sent });
+  if (wholeRent == null && !(t.rent_cents > 0 && t.rent_cents <= MAX_SHARE_CENTS)) fields.push("rent");
+  return fields.length ? { fields } : { tenant: t };
 }
 
-async function tooManyInvites(env, ownerId) {
+// POST /api/portal/leases/<id>/tenants: invites one tenant { first_name, last_name, email, rent }, or several at once
+// { tenants: [...] } (Hansen, 2026-12-18). Every tenant is checked before any invite goes out, so one mistake sends
+// nothing. For several, the answer then names each row to fix: rows: [{ index, fields, error }]. On a lease where
+// every tenant owes the whole rent, no share is asked: each tenant's amount is the lease's total rent.
+async function inviteTenant(request, env, ctx, leaseId) {
+  const { stop, ownerId, account } = await owner(request, env, true);
+  if (stop) return stop;
+  const lease = await env.DB.prepare("SELECT id, property_id, joint, total_rent_cents FROM leases WHERE id = ? AND owner_id = ?")
+    .bind(leaseId, ownerId).first();
+  if (!lease) return notFound();
+  if (!lease.property_id) return reply({ ok: false, error: "Attach the property to the lease first." }, 409);
+  const body = await readJson(request);
+  if (!body) return reply({ ok: false, error: "Send JSON." }, 400);
+  const many = Array.isArray(body.tenants);
+  const list = many ? body.tenants : [body];
+  if (!list.length || list.length > MAX_INVITES_AT_ONCE) {
+    return reply({ ok: false, error: `Invite up to ${MAX_INVITES_AT_ONCE} tenants at a time.` }, 400);
+  }
+  const checked = list.map((row) => checkTenant(row, lease.joint ? lease.total_rent_cents : null));
+  const rows = checked.map((c, index) => ({ index, fields: c.fields || [], error: "" }));
+  const emails = new Set();
+  for (const [i, { tenant: t }] of checked.entries()) {
+    if (!t) continue;
+    if (emails.has(t.email)) {
+      rows[i].fields.push("email");
+      rows[i].error = "This email is already on another row.";
+      continue;
+    }
+    emails.add(t.email);
+    const existing = await env.DB.prepare("SELECT status FROM tenants WHERE lease_id = ? AND email = ?")
+      .bind(leaseId, t.email).first();
+    if (existing && existing.status === "active") {
+      rows[i].fields.push("email");
+      rows[i].error = "This tenant has already joined the lease.";
+    }
+  }
+  const wrong = rows.filter((r) => r.fields.length);
+  if (wrong.length) {
+    if (!many) return fieldsWrong(wrong[0].fields, wrong[0].error || undefined);
+    return reply({ ok: false, error: "Some details need fixing. No invites were sent.", rows: wrong }, 400);
+  }
+  if (await tooManyInvites(env, ownerId, list.length)) {
+    return reply({ ok: false, error: "Too many invites this hour. Try again later." }, 429);
+  }
+  const invited = [];
+  for (const { tenant: t } of checked) {
+    const row = await env.DB.prepare(
+      `INSERT INTO tenants (lease_id, first_name, last_name, email, rent_cents) VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT (lease_id, email) DO UPDATE SET first_name = excluded.first_name, last_name = excluded.last_name,
+         rent_cents = excluded.rent_cents, status = 'invited'
+       RETURNING id`
+    ).bind(leaseId, t.first_name, t.last_name, t.email, t.rent_cents).first();
+    await sendInvite(env, ctx, request, row.id, account);
+    invited.push({ id: row.id, status: "invited", ...t });
+  }
+  const shares = lease.joint ? {} : await sharesCheck(env, leaseId);
+  return reply({ ok: true, tenant: invited[0], tenants: invited, invite_sent: true, ...shares });
+}
+
+// adding: how many invites this request would send.
+async function tooManyInvites(env, ownerId, adding = 1) {
   const recent = await env.DB.prepare(
     `SELECT count(*) AS n FROM tenant_invites i JOIN tenants t ON t.id = i.tenant_id JOIN leases l ON l.id = t.lease_id
      WHERE l.owner_id = ? AND i.created_at > ?`
   ).bind(ownerId, hourAgo()).first();
-  return recent.n >= INVITES_PER_HOUR;
+  return recent.n + adding > INVITES_PER_HOUR;
 }
 
 // Shares that don't add up to the lease's total are allowed, with a warning (L6).
@@ -505,7 +552,8 @@ const money = (c) => `$${(c / 100).toLocaleString("en-US", { minimumFractionDigi
 // Cancels the tenant's earlier links, makes a new 7-day link and emails it from accounts@ (G1).
 async function sendInvite(env, ctx, request, tenantId, account) {
   const row = await env.DB.prepare(
-    `SELECT t.first_name, t.email, t.rent_cents, p.unit_label, p.street, p.city, p.region, p.currency, o.first_name AS owner_name
+    `SELECT t.first_name, t.email, t.rent_cents, l.joint, l.total_rent_cents, p.unit_label, p.street, p.city, p.region,
+     p.currency, o.first_name AS owner_name
      FROM tenants t JOIN leases l ON l.id = t.lease_id JOIN properties p ON p.id = l.property_id
      JOIN owners o ON o.id = l.owner_id WHERE t.id = ?`
   ).bind(tenantId).first();
@@ -527,7 +575,9 @@ async function sendInvite(env, ctx, request, tenantId, account) {
     text: [
       `Hi ${row.first_name},`,
       "",
-      `${landlord} set up your lease for ${place} on Prospect Horizon Properties. Your share of the rent is ${money(row.rent_cents)} ${row.currency} a month, due on the 1st.`,
+      row.joint
+        ? `${landlord} set up your lease for ${place} on Prospect Horizon Properties. The rent is ${money(row.total_rent_cents)} ${row.currency} a month, due on the 1st. Every tenant on the lease owes the whole rent.`
+        : `${landlord} set up your lease for ${place} on Prospect Horizon Properties. Your share of the rent is ${money(row.rent_cents)} ${row.currency} a month, due on the 1st.`,
       "",
       "Create your account with this link:",
       `${origin}/tenants/invite?t=${token}`,
@@ -607,7 +657,7 @@ async function ownerOverview(request, env) {
        EXISTS (SELECT 1 FROM leases l WHERE l.property_id = p.id) AS has_lease
        FROM properties p WHERE owner_id = ? ORDER BY id`
     ).bind(ownerId),
-    env.DB.prepare("SELECT id, property_id, start_date, end_date, total_rent_cents FROM leases WHERE owner_id = ? ORDER BY start_date DESC, id DESC")
+    env.DB.prepare("SELECT id, property_id, start_date, end_date, total_rent_cents, joint FROM leases WHERE owner_id = ? ORDER BY start_date DESC, id DESC")
       .bind(ownerId),
     env.DB.prepare(
       `SELECT f.lease_id, f.version, f.file_name, f.size, f.created_at FROM lease_files f JOIN leases l ON l.id = f.lease_id
@@ -636,6 +686,7 @@ async function ownerOverview(request, env) {
       const shares = mine.reduce((sum, t) => sum + t.rent_cents, 0);
       return {
         ...l,
+        joint: Boolean(l.joint),
         status: !l.property_id ? "draft" : l.end_date && l.end_date < today ? "ended" : "active",
         files: files.results.filter((f) => f.lease_id === l.id).map(({ lease_id, ...f }) => f),
         tenants: mine,
@@ -657,13 +708,15 @@ const readingOf = (row) => {
 };
 
 // GET /api/portal/tenant: the signed-in tenant's leases. Each shows only the tenant's own share, never a co-tenant's
-// name, email or share (C11).
+// name, email or share (C11). The lease's total rent shows only on a joint lease, where every tenant owes all of it;
+// on a lease of shares it would give away the co-tenants' shares.
 async function tenantOverview(request, env) {
   const account = await currentAccount(request, env);
   if (!account) return reply({ ok: false, error: "signed_out" }, 401);
   const rows = (await env.DB.prepare(
     `SELECT l.id AS lease_id, l.start_date, l.end_date, t.rent_cents, p.unit_label, p.street, p.city, p.region,
-     p.postal_code, p.country, p.currency, o.first_name AS landlord,
+     p.postal_code, p.country, p.currency, o.first_name AS landlord, l.joint,
+     CASE WHEN l.joint = 1 THEN l.total_rent_cents END AS total_rent_cents,
      (SELECT max(version) FROM lease_files f WHERE f.lease_id = l.id) AS lease_version
      FROM tenants t JOIN leases l ON l.id = t.lease_id JOIN properties p ON p.id = l.property_id
      JOIN owners o ON o.id = l.owner_id WHERE t.account_id = ? AND t.status = 'active' ORDER BY l.start_date DESC`
