@@ -20,9 +20,9 @@ const ROWS = [
   },
   {
     problem: "Calls that go unanswered",
-    seen: "No reply for days. A typical repair takes about two weeks to finish. When a tenant moves out, the home can sit empty for 40 days.",
+    seen: "No reply for days. A typical repair takes about two weeks to finish.",
     lead: "Answers at any hour.",
-    does: "Your tenant gets an answer in minutes, day or night. Emergencies go straight to Hansen. You get updates until the job is done, and move-out repairs run the same way, so the home is ready to rent.",
+    does: "Your tenant gets an answer in minutes, day or night. Emergencies go straight to Hansen. You get updates until the job is done.",
   },
   {
     problem: "8% on paper, 11% in practice",
@@ -84,7 +84,7 @@ export default function Problems() {
         </table>
         <p className="mt-4 text-sm text-muted">
           Sources: NARPM, the managers' trade association, via Tellus (fees); BiggerPockets and iPropertyManagement
-          (markups); Hemlane (repair times); Lula and Landlord Studio (empty homes).
+          (markups); landlords' posts on BiggerPockets and Reddit (approvals); Hemlane (repair times).
         </p>
         <div className="leave mt-10 grid max-w-2xl gap-2">
           <h3>Our partners</h3>
