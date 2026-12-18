@@ -146,8 +146,7 @@ export default function Results() {
           />
         </div>
         <p className="terms-note mt-5 text-sm text-muted">
-          Prospect Horizon Properties is new, so these are the terms we commit to, not results from past customers. The
-          examples are illustrations.
+          Every promise here goes into your agreement. The examples show how a repair works.
         </p>
       </Wrap>
     </section>
