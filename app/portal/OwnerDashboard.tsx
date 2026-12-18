@@ -176,11 +176,14 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
     const due = found.rent_due_day && found.rent_due_day !== 1
       ? ` The lease says rent is due on the ${ordinal(found.rent_due_day)}. The portal collects rent on the 1st.` : "";
     const later = found.address || found.tenants.length ? " After you add it, we'll fill in its property and tenants too." : "";
+    const noEnd = Boolean(found.start_date && !found.end_date && !found.month_to_month && !now.end && !now.monthToMonth);
+    const ends = noEnd ? " The lease doesn't say when it ends. Enter the end date, or choose month to month." : "";
+    const kind = noEnd ? "preview" : "success";
     if (filled.length) {
-      return setReadNote({ message: `We filled in what we found in the lease. Check each detail before you add it.${later}${due}`, kind: "success" });
+      return setReadNote({ message: `We filled in what we found in the lease. Check each detail before you add it.${ends}${later}${due}`, kind });
     }
     if (found.start_date || found.end_date || found.month_to_month || found.total_rent || later) {
-      return setReadNote({ message: `We read the lease.${later}${due}`, kind: "success" });
+      return setReadNote({ message: `We read the lease.${ends}${later}${due}`, kind });
     }
     setReadNote({ message: "We couldn't find the lease's details in this PDF. Type them below.", kind: "preview" });
   };
@@ -194,7 +197,13 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
     if (!monthToMonth && !end) local.end_date = "Enter the end date, or choose month to month.";
     if (!rent.trim()) local.total_rent = "Enter the total monthly rent, like 2450 or 2450.00.";
     setErrors(local);
-    if (Object.keys(local).length) return setNote(none);
+    if (Object.keys(local).length) {
+      // The click must never look like nothing happened: say so by the button, and move to the first field to fix.
+      const first = (["file", "start_date", "end_date", "total_rent"] as const).find((k) => local[k]);
+      const ids = { file: "l-file", start_date: "l-start", end_date: "l-end", total_rent: "l-rent" };
+      if (first) document.getElementById(ids[first])?.focus();
+      return setNote({ message: "Fix the details marked in red above.", kind: "error" });
+    }
     setBusy(true);
     setNote({ message: "Uploading the lease…", kind: "working" });
     const res = await putPdf("/api/portal/leases", file as File, {
