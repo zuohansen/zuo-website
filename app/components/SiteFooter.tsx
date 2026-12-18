@@ -9,7 +9,7 @@ export type FooterVariant = "home" | "vendor-pages";
 const HOME_PITCH =
   "Property management with no monthly fee. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
 const VENDOR_PITCH =
-  "Repair-first property management. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
+  "Property management with no monthly fee. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the U.S. and Canada.";
 
 const LINKS: Record<FooterVariant, readonly (readonly [string, string])[]> = {
   home: [
