@@ -46,7 +46,7 @@ export function TimeGrid({
                 variant="text"
                 size="sm"
                 className="v-day-all px-2 font-medium text-muted underline hovered:text-ink"
-                aria-label={`Pick every window on ${day.label}`}
+                aria-label={`Choose every window on ${day.label}`}
                 onPress={toggleDay}
               >
                 {clearLabel[day.date] ? "Clear day" : "All day"}

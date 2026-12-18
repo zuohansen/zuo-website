@@ -29,21 +29,23 @@ export default function VisitConfirm() {
       return <PickTime data={data} />;
     case "invalid":
       return (
-        <MiniPage heading="This link isn't valid">
-          <p>It may have expired. Use the link in a newer vendor email.</p>
+        <MiniPage heading="This link doesn't work">
+          <p>This link has expired or was already used.</p>
+          <p>Use the link in a newer vendor email.</p>
         </MiniPage>
       );
     case "wrong-site":
       return (
-        <MiniPage heading="Wrong site">
+        <MiniPage heading="This link doesn't work">
+          <p>This link isn't one of ours.</p>
           <p>Open the link from your email.</p>
         </MiniPage>
       );
     case "pick-time":
       return (
-        <MiniPage heading="Pick one of the vendor's times">
+        <MiniPage heading="Choose one of the vendor's times">
           <p>
-            <a href={`/visits/confirm?t=${encodeURIComponent(data.t)}`}>Go back</a> and pick a time.
+            <a href={`/visits/confirm?t=${encodeURIComponent(data.t)}`}>Go back</a> and choose a time.
           </p>
         </MiniPage>
       );
@@ -55,7 +57,7 @@ export default function VisitConfirm() {
           </p>
           <p>
             We emailed {data.contact} the time, the address{data.note ? ", your note" : ""} and their link to upload the
-            estimate after the visit.
+            quote after the visit.
           </p>
         </MiniPage>
       );
@@ -79,13 +81,13 @@ function PickTime({ data }: { data: Extract<ConfirmData, { view: "pick" }> }) {
       </p>
       {data.confirmed ? (
         <p>
-          Confirmed now: <strong>{data.confirmed}</strong>. Pick another time to change it; {data.contact} gets a new
+          Confirmed now: <strong>{data.confirmed}</strong>. Choose another time to change it; {data.contact} gets a new
           email.
         </p>
       ) : null}
       <Form method="post" action="/api/visits/confirm">
         <input type="hidden" name="t" value={data.t} />
-        <RadioGroup name="start" label="Pick the visit time" defaultValue={data.selected} className="mb-4">
+        <RadioGroup name="start" label="Choose the visit time" defaultValue={data.selected} className="mb-4">
           {data.options.map((o) => (
             <Radio key={o.start} value={o.start} className="rounded-lg border border-control px-3">
               {o.label}

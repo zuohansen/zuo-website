@@ -103,7 +103,7 @@ export default function VendorSignIn() {
         onSubmit={onSubmit}
       >
         {live ? null : (
-          <PreviewNote id="s-preview">Preview: this page checks your email, but it isn't connected here, so nothing is sent.</PreviewNote>
+          <PreviewNote id="s-preview">Preview: this page isn't connected, so nothing is sent.</PreviewNote>
         )}
         <InputField
           id="s-email"

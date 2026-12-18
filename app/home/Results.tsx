@@ -8,7 +8,7 @@ const demo =
   "demo grid min-h-44 content-center gap-2 rounded-lg bg-tint p-4 text-sm leading-snug";
 const demoHead =
   "demo-head flex justify-between gap-3 text-xs font-semibold text-muted [&>span:last-child]:flex-none [&>span:last-child]:whitespace-nowrap";
-const bubble = "b max-w-[88%] px-2.5 py-2";
+const bubble = "b max-w-5/6 px-2.5 py-2";
 const theirs = `${bubble} justify-self-start rounded-xl rounded-bl-sm bg-card`;
 const mine = `${bubble} mine justify-self-end rounded-xl rounded-br-sm bg-night text-night-ink`;
 

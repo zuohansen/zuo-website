@@ -131,7 +131,7 @@ export default function Contact() {
     // Only the state and number of units go to analytics, never names or contact details.
     const leadFacts = { state: values.state.trim().toUpperCase().slice(0, 20), units: units || "not given" };
     if (!live) {
-      setStatus({ state: "done", text: "Thanks, " + first + ". This preview isn't connected yet, so your details were not sent." });
+      setStatus({ state: "error", text: "This preview isn't connected, so nothing was sent." });
       return;
     }
     const data: Record<string, unknown> = Object.fromEntries(new FormData(form));
@@ -206,7 +206,7 @@ export default function Contact() {
       >
         {live ? null : (
           <PreviewNote id="c-preview">
-            Preview: this form checks your details, but it isn't connected yet, so nothing is sent.
+            Preview: this page isn't connected, so nothing is sent.
           </PreviewNote>
         )}
         <FieldRow cols={2}>

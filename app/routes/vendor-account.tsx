@@ -79,7 +79,7 @@ export default function VendorAccount() {
   const uploaded = useCallback(
     async (count: number) => {
       await load();
-      const thanks = `Thanks. We got ${count === 1 ? "your file" : `your ${count} files`}.`;
+      const thanks = `Thanks. We have ${count === 1 ? "your file" : `your ${count} files`}.`;
       setView((v) => (v.kind === "jobs" ? { ...v, thanks } : v));
     },
     [load],
@@ -103,7 +103,7 @@ export default function VendorAccount() {
       <div className={pageCopyClass}>
         <h1 id="a-title" className={nightH1Class}>Your vendor page</h1>
         {who ? <p id="a-who">{`Signed in as ${who.business_name} (${who.email}).`}</p> : null}
-        <p>After your visit, upload your written estimate under the job. A PDF works best. Photos of a paper estimate work too.</p>
+        <p>After your visit, upload your written quote under the job. A PDF works best. Photos of a paper quote work too.</p>
         <p>
           Questions? Text or call <a href="sms:+14704704669" className="whitespace-nowrap">(470) 470-4669</a>.
         </p>

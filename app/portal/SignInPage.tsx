@@ -110,7 +110,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
   useEffect(() => {
     let stop = false;
     (async () => {
-      // As before, nothing shows but "Checking whether you're signed in…" until Firebase's SDK has loaded.
+      // As before, nothing shows but "Checking you're signed in…" until Firebase's SDK has loaded.
       const fb = await loadFirebase();
       if (stop) return;
       firebase.current = fb;
@@ -296,7 +296,7 @@ export function SignInPage({ words }: { words: SignInWords }) {
         {words.copy}
       </div>
       <Card className={portalCardClass} id="p-loading" hidden={view !== "loading"}>
-        <p role="status">Checking whether you're signed in…</p>
+        <p role="status">Checking you're signed in…</p>
       </Card>
       <Card className={portalCardClass} id="p-signin" hidden={view !== "signin"}>
         <Form

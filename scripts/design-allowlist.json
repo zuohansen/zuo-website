@@ -1,0 +1,80 @@
+{
+  "about": "Deliberate exceptions to the design check (scripts/design-core.mjs). Each entry names a file and the exact class or colour, with the reason it is allowed. An entry whose reason starts with 'DRIFT, to fix' is a known inconsistency that still passes the check, so the check can run today; fix it, then delete the entry. An entry that matches nothing fails the check, so the list cannot go stale.",
+  "allow": [
+    {
+      "file": "app/components/Wrap.tsx",
+      "token": "pl-[max(1rem,env(safe-area-inset-left,0px))]",
+      "reason": "Keeps at least 1rem of side padding and grows with the phone's notch or rounded corner (env safe-area). The theme has no setting for a safe-area floor."
+    },
+    {
+      "file": "app/components/Wrap.tsx",
+      "token": "pr-[max(1rem,env(safe-area-inset-right,0px))]",
+      "reason": "Keeps at least 1rem of side padding and grows with the phone's notch or rounded corner (env safe-area). The theme has no setting for a safe-area floor."
+    },
+    {
+      "file": "app/components/SiteHeader.tsx",
+      "token": "max-lg:pr-[max(1rem,env(safe-area-inset-right,0px))]",
+      "reason": "Keeps at least 1rem of side padding and grows with the phone's notch or rounded corner (env safe-area). The theme has no setting for a safe-area floor."
+    },
+    {
+      "file": "app/components/SiteHeader.tsx",
+      "token": "max-lg:pl-[max(1rem,env(safe-area-inset-left,0px))]",
+      "reason": "Keeps at least 1rem of side padding and grows with the phone's notch or rounded corner (env safe-area). The theme has no setting for a safe-area floor."
+    },
+    {
+      "file": "app/components/SiteHeader.tsx",
+      "token": "aria-[current=true]:shadow-[inset_0_-2px_0_var(--lamp)]",
+      "reason": "The 2px lamp-coloured underline under the current page in the menu, drawn as an inset shadow so it takes no space. Its colour is a theme setting; only the thickness is typed."
+    },
+    {
+      "file": "app/components/kit/Menu.tsx",
+      "token": "[clip-path:inset(0_0_0_0_round_.75rem)]",
+      "reason": "Clips the open menu's scrolling content to the popover's rounded-xl corners (.75rem). Could read the radius setting instead of repeating the number."
+    },
+    {
+      "file": "app/home/Hero.tsx",
+      "token": "shadow-[0_40px_80px_-30px_color-mix(in_srgb,var(--house)_75%,transparent),0_0_0_1px_var(--night-line)]",
+      "reason": "The phone mock-up's soft drop shadow plus a hairline edge. A one-off picture detail; the colours are theme settings."
+    },
+    {
+      "file": "app/home/Hero.tsx",
+      "token": "[mask-image:linear-gradient(to_bottom,transparent_0,var(--house)_26px,var(--house)_calc(100%_-_26px),transparent)]",
+      "reason": "Fades the top and bottom 26px of the phone's scrolling text thread. A one-off picture detail; the colour is a theme setting."
+    },
+    {
+      "file": "app/home/Hero.tsx",
+      "token": "-right-[10%]",
+      "reason": "The glow behind the hero is placed past the edges of its box so it bleeds off the page. Decorative picture placement, not a layout size."
+    },
+    {
+      "file": "app/home/Hero.tsx",
+      "token": "-bottom-[35%]",
+      "reason": "Same glow placement as the line above."
+    },
+    {
+      "file": "app/home/Hero.tsx",
+      "token": "-left-[10%]",
+      "reason": "Same glow placement as the line above."
+    },
+    {
+      "file": "app/portal/SignInPage.tsx",
+      "token": "#EA4335",
+      "reason": "Google's logo colour. Google's brand rules require these exact colours, so they are not site theme colours."
+    },
+    {
+      "file": "app/portal/SignInPage.tsx",
+      "token": "#4285F4",
+      "reason": "Google's logo colour. Google's brand rules require these exact colours, so they are not site theme colours."
+    },
+    {
+      "file": "app/portal/SignInPage.tsx",
+      "token": "#FBBC05",
+      "reason": "Google's logo colour. Google's brand rules require these exact colours, so they are not site theme colours."
+    },
+    {
+      "file": "app/portal/SignInPage.tsx",
+      "token": "#34A853",
+      "reason": "Google's logo colour. Google's brand rules require these exact colours, so they are not site theme colours."
+    }
+  ]
+}

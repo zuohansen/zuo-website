@@ -26,13 +26,13 @@ export function BookIntro({ first }: { first: string }) {
     <div className="book-intro grid gap-3 border-t border-line pt-4" id="c-book">
       <h3 className="text-lg font-semibold">Book your intro call now</h3>
       <p>
-        {first ? `${first}, pick` : "Pick"} a time for a 30-minute video call with Hansen. You'll get a calendar invitation with
+        {first ? `${first}, choose` : "Choose"} a time for a 30-minute video call with Hansen. You'll get a calendar invitation with
         the Google Meet link.
       </p>
       <iframe
         src={embedUrl(INTRO_BOOKING_URL)}
         title="Book a 30-minute intro call"
-        className="h-[640px] w-full rounded-lg border border-line bg-white"
+        className="h-160 w-full rounded-lg border border-line bg-white"
         loading="lazy"
       />
       <p className="text-sm text-muted">

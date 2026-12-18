@@ -136,13 +136,13 @@ export function UploadForm({
       validationBehavior="aria"
       onSubmit={onSubmit}
     >
-      <h3 className={subClass}>{hasFiles ? "Add files" : "Upload your estimate"}</h3>
+      <h3 className={subClass}>{hasFiles ? "Add files" : "Upload your quote"}</h3>
       <div className="field grid min-w-0 content-start gap-1.5">
         <label id={labelId} htmlFor={`a-file-${n}`} className="text-sm font-semibold">
-          Estimate files (PDF, JPG, PNG or HEIC; up to 5 files, 20 MB each)
+          Quote files (PDF, JPG, PNG or HEIC; up to 5 files, 20 MB each)
         </label>
         {/* React Aria adds a hidden button here (one more Tab stop), where a keyboard or screen reader user can
-            paste files; its name reads "Estimate files (…) Drop files here". */}
+            paste files; its name reads "Quote files (…) Drop files here". */}
         <DropZone
           aria-labelledby={labelId}
           aria-label="Drop files here"
@@ -186,7 +186,7 @@ export function UploadForm({
         />
       </div>
       <Button variant="lamp" type="submit" className="justify-self-start" isDisabled={busy}>
-        {hasFiles ? "Upload more files" : "Upload estimate"}
+        {hasFiles ? "Upload more files" : "Upload quote"}
       </Button>
       <StatusMessage kind={statusKind}>{status}</StatusMessage>
     </Form>

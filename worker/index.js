@@ -185,7 +185,25 @@ async function route(request, env, ctx) {
   const newPage = OLD_PAGES[url.pathname];
   if (newPage) return Response.redirect(`${url.origin}${newPage}${url.search}`, 301);
 
-  return env.ASSETS.fetch(request);
+  // The page-not-found page also answers its own address, so /404 isn't a 200.
+  if (url.pathname === "/404") return notFoundPage(request, url, env);
+
+  const found = await env.ASSETS.fetch(request);
+  if (found.status !== 404) return found;
+  // An unknown address under /api/ answers in JSON like every other API answer. Missing files keep the plain 404. Any
+  // other unknown address gets the page-not-found page.
+  if (/^\/api(\/|$)/.test(url.pathname)) return reply({ ok: false, error: "Not found." }, 404);
+  if (/^\/(assets|fonts)\//.test(url.pathname) || (request.method !== "GET" && request.method !== "HEAD")) return found;
+  return notFoundPage(request, url, env);
+}
+
+// The built page-not-found page (app/routes/not-found.tsx, prerendered at /404), with status 404.
+async function notFoundPage(request, url, env) {
+  const built = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method === "HEAD" ? "HEAD" : "GET" }));
+  if (!built.ok) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  const headers = new Headers(built.headers);
+  headers.set("Cache-Control", "no-store");
+  return new Response(built.body, { status: 404, headers });
 }
 
 // Serves one of the built pages, answering only page visits (GET and HEAD).
@@ -259,7 +277,7 @@ async function notify(env, id, lead) {
     "Anything else:",
     lead.notes || "(nothing)",
     "",
-    "Reply to this email to answer the owner directly.",
+    "Reply to this email to answer the landlord directly.",
   ].join("\n");
 
   const tag = env.ENVIRONMENT === "staging" ? "[STAGING] " : "";
@@ -408,8 +426,8 @@ async function notifyVendor(env, id, job, vendor, picked, invited, origin) {
     `Heard about the job from: ${SOURCES[vendor.source]}`,
     `Opened your invite link: ${invited ? "yes, so they have the address" : "no, so they don't have the address yet"}`,
     "",
-    `Confirm a visit: pick one of their times, and ${vendor.contact_name} gets an email with the time, the address and`,
-    "a link to upload their estimate after the visit. This link is private; don't forward it.",
+    `Confirm a visit: choose one of their times, and ${vendor.contact_name} gets an email with the time, the address and`,
+    "a link to upload their quote after the visit. This link is private; don't forward it.",
     confirm,
     "",
     `Times they can arrive (${zoneName(job.timezone)}):`,
@@ -441,7 +459,7 @@ function calendarLink(job, vendor, w, address) {
   const stamp = (iso) => iso.replace(/[-:]/g, "").replace(/\.\d{3}/, "");
   const params = new URLSearchParams({
     action: "TEMPLATE",
-    text: `Site visit: ${vendor.business_name} (${job.trade})`,
+    text: `On-site visit: ${vendor.business_name} (${job.trade})`,
     dates: `${stamp(w.start)}/${stamp(w.end)}`,
     details: `${vendor.contact_name}, ${vendor.phone}, ${vendor.email}\nJob: ${job.title}`,
     location: address,
@@ -669,7 +687,7 @@ async function welcomeVendor(env, job, vendor, picked) {
     ];
     await sendVendorEmail(env, {
       to: vendor.email,
-      subject: `${tag(env)}We got your times: ${job.title}, ${job.city}`,
+      subject: `${tag(env)}We have your times: ${job.title}, ${job.city}`,
       text: lines.join("\n"),
     });
   } catch (err) {
@@ -688,7 +706,7 @@ const firstName = (name) => String(name).trim().split(/\s+/)[0];
 async function visitConfirmPage(url, env) {
   const t = url.searchParams.get("t") || "";
   const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
-  if (!found) return confirmView(url, env, "Link not valid", { view: "invalid" }, 404);
+  if (!found) return confirmView(url, env, "This link doesn't work", { view: "invalid" }, 404);
   const { answer, slots, visit, best } = found;
   return confirmView(url, env, "Confirm a visit", {
     view: "pick",
@@ -734,7 +752,7 @@ async function confirmTarget(env, t) {
 // sign-in link that works until AFTER_VISIT_DAYS days after the visit.
 async function confirmVisit(request, env) {
   const url = new URL(request.url);
-  if (!sameOrigin(request)) return confirmView(url, env, "Wrong site", { view: "wrong-site" }, 403);
+  if (!sameOrigin(request)) return confirmView(url, env, "This link doesn't work", { view: "wrong-site" }, 403);
   let form;
   try {
     form = await request.formData();
@@ -746,10 +764,10 @@ async function confirmVisit(request, env) {
   // Hansen's optional note to the vendor (2026-12-14), printed in the email as its own paragraph.
   const note = String(form.get("comment") || "").replace(/\r\n?/g, "\n").trim().slice(0, NOTE_MAX);
   const found = /^[A-Za-z0-9_-]{20,100}$/.test(t) && await confirmTarget(env, t);
-  if (!found) return confirmView(url, env, "Link not valid", { view: "invalid" }, 404);
+  if (!found) return confirmView(url, env, "This link doesn't work", { view: "invalid" }, 404);
   const { answer, slots } = found;
   const slot = slots.find((sl) => sl.start_utc === start);
-  if (!slot) return confirmView(url, env, "Pick a time", { view: "pick-time", t }, 400);
+  if (!slot) return confirmView(url, env, "Choose a time", { view: "pick-time", t }, 400);
 
   await env.DB.prepare(
     `INSERT INTO visits (response_id, job_id, start_utc, end_utc) VALUES (?, ?, ?, ?)
@@ -774,7 +792,7 @@ async function confirmVisit(request, env) {
   if (answer.access_notes) lines.push(`Access: ${answer.access_notes}`);
   lines.push(
     "",
-    "After the visit, upload your written, itemized estimate on your vendor page:",
+    "After the visit, upload your written, itemized quote on your vendor page:",
     link,
     "",
     `This link works once, until ${AFTER_VISIT_DAYS} days after the visit. After that, get a new one at ` +
@@ -783,7 +801,7 @@ async function confirmVisit(request, env) {
   );
   // What the owner asked every roofer for in the first message (the job's estimate_request), so it travels with
   // the upload link (Hansen, 2026-12-14).
-  if (answer.estimate_request) lines.push("With your estimate, please include:", answer.estimate_request, "");
+  if (answer.estimate_request) lines.push("With your quote, please include:", answer.estimate_request, "");
   lines.push(
     "If you can't make it, reply to this email, or text me at the number below.",
     "",
@@ -870,7 +888,7 @@ async function vendorSignIn(request, env, ctx) {
 // The page is built ahead of time (app/routes/vendor-continue.tsx) and gets the link in the HTML (see shellPage).
 function continuePage(url, env) {
   const t = url.searchParams.get("t") || "";
-  if (!/^[A-Za-z0-9_-]{20,100}$/.test(t)) return continueView(url, env, "Link not complete", { view: "incomplete" }, 400);
+  if (!/^[A-Za-z0-9_-]{20,100}$/.test(t)) return continueView(url, env, "This link doesn't work", { view: "incomplete" }, 400);
   return continueView(url, env, "Continue to your vendor page", { view: "continue", t, days: SESSION_DAYS });
 }
 
@@ -880,7 +898,7 @@ const continueView = (url, env, title, data, status) => shellPage(url, env, "/ve
 // POST /api/vendor/session: uses the link up, starts a 30-day session, and opens the vendor page.
 async function vendorSession(request, env) {
   const url = new URL(request.url);
-  if (!sameOrigin(request)) return continueView(url, env, "Wrong site", { view: "wrong-site" }, 403);
+  if (!sameOrigin(request)) return continueView(url, env, "This link doesn't work", { view: "wrong-site" }, 403);
   let t = "";
   try {
     t = String((await request.formData()).get("t") || "");
@@ -894,7 +912,7 @@ async function vendorSession(request, env) {
      RETURNING vendor_id`
   ).bind(now, await sha256hex(t), now).first();
   if (!spent) {
-    return continueView(url, env, "Link expired", { view: "expired" }, 400);
+    return continueView(url, env, "This link doesn't work", { view: "expired" }, 400);
   }
   const session = randomToken();
   await env.DB.batch([
@@ -1044,7 +1062,7 @@ function sniffType(b) {
 function safeFileName(raw) {
   const name = String(raw).normalize("NFKD").replace(/[^\w. -]+/g, "").trim().replace(/\s+/g, "-")
     .replace(/^\.+/, "").slice(-80);
-  return name || "estimate";
+  return name || "quote";
 }
 
 // POST /api/vendor/estimates/notify {ids, total, note}, after a vendor's files are uploaded. Gives each file a
@@ -1087,7 +1105,7 @@ async function notifyEstimates(request, env, ctx) {
 async function notifyEstimateEmail(env, vendor, links, total, note) {
   const first = links[0]; // every file in one upload is for the same job
   const text = [
-    `${vendor.business_name} uploaded an estimate for "${first.title}" (${first.city}, ${first.state}).`,
+    `${vendor.business_name} uploaded a quote for "${first.title}" (${first.city}, ${first.state}).`,
     "",
     `Contact: ${vendor.contact_name}`,
     `Phone: ${vendor.phone}`,
@@ -1102,7 +1120,7 @@ async function notifyEstimateEmail(env, vendor, links, total, note) {
     "",
     `Reply to this email to answer ${vendor.contact_name} directly.`,
   ].join("\n");
-  const subject = `${tag(env)}Estimate from ${vendor.business_name}: ${first.title}`;
+  const subject = `${tag(env)}Quote from ${vendor.business_name}: ${first.title}`;
   try {
     await env.LEAD_EMAIL.send(new EmailMessage(VENDOR_NOTICE_FROM, env.LEAD_TO,
       rawEmail(env, { from: VENDOR_NOTICE_FROM, replyTo: vendor.email, subject, text, messageId: `estimate-${first.id}` })));

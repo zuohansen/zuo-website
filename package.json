@@ -9,7 +9,9 @@
     "typecheck": "react-router typegen && tsc",
     "preview": "react-router build && wrangler dev --local",
     "test": "react-router build && vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "check:design": "node scripts/check-design.mjs",
+    "test:visual": "node test/visual/run.mjs"
   },
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.11.3",
@@ -19,6 +21,10 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "axe-core": "^4.14.1",
+    "pixelmatch": "^8.0.0",
+    "pngjs": "^7.0.0",
+    "puppeteer-core": "^26.3.0",
     "tailwindcss": "^4.3.5",
     "tailwindcss-react-aria-components": "^2.2.0",
     "typescript": "^7.0.2",

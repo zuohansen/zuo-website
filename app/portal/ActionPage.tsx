@@ -61,7 +61,7 @@ export function ActionPage() {
       const fb = await loadFirebase();
       if (stop) return;
       firebase.current = fb;
-      if (!code) return problem("This link isn't complete. Copy the whole link from the email, or get a new one.");
+      if (!code) return problem("This link is incomplete.");
 
       if (mode === "verifyEmail") {
         try {
@@ -74,17 +74,17 @@ export function ActionPage() {
           );
           setView("done");
         } catch (err) {
-          problem(`${firebaseMessage(err)} You can get a new link.`);
+          problem(firebaseMessage(err));
         }
         return;
       }
-      if (mode !== "resetPassword") return problem("This link isn't one we use. Please get a new one.");
+      if (mode !== "resetPassword") return problem("This link isn't one of ours.");
 
       let address: string;
       try {
         address = await fb.sdk.verifyPasswordResetCode(fb.auth, code);
       } catch (err) {
-        return problem(`${firebaseMessage(err)} Links work once, for 60 minutes.`);
+        return problem(firebaseMessage(err));
       }
       if (stop) return;
       flushSync(() => {
@@ -180,7 +180,7 @@ export function ActionPage() {
         <Card className={portalCardClass} id="a-done" title={doneTitle} titleId="a-done-title" tabIndex={-1} hidden={view !== "done"}>
           <p id="a-done-text">{doneText}</p>
         </Card>
-        <Card className={portalCardClass} id="a-problem" title="This link didn't work" tabIndex={-1} ref={problemRef} hidden={view !== "problem"}>
+        <Card className={portalCardClass} id="a-problem" title="This link doesn't work" tabIndex={-1} ref={problemRef} hidden={view !== "problem"}>
           <p id="a-problem-text">{problemText}</p>
           <p>
             <LinkButton variant="lamp" id="a-new-link" href={newLink}>

@@ -173,8 +173,8 @@ export function VendorForm() {
     }
     if (n === 2) {
       const count = chosen().length;
-      const msg = !count ? "Pick at least one window you could arrive in."
-        : count > MAX_WINDOWS ? `Pick up to ${MAX_WINDOWS} windows.` : "";
+      const msg = !count ? "Choose at least one window you could arrive in."
+        : count > MAX_WINDOWS ? `Choose up to ${MAX_WINDOWS} windows.` : "";
       setTimesError(msg);
       if (!msg) return true;
       track("vendor_form_error", { fields: ["windows"] });
@@ -291,7 +291,7 @@ export function VendorForm() {
     >
       {!live ? (
         <PreviewNote id="v-preview">
-          Preview: this page checks your details, but it isn't connected here, so nothing is sent.
+          Preview: this page isn't connected, so nothing is sent.
         </PreviewNote>
       ) : null}
       <ol

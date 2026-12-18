@@ -7,9 +7,9 @@ import { VendorForm } from "../vendors/VendorForm";
 // home page, with a three-step form. Jobs come from /api/jobs; answers go to /api/vendors (worker/index.js).
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Send your times for an on-site estimate · Prospect Horizon Properties" },
+  { title: "Send your times for an on-site visit · Prospect Horizon Properties" },
   { name: "robots", content: "noindex, nofollow" },
-  { name: "description", content: "Vendors: send the times you could come on site for an estimate on a Prospect Horizon Properties job." },
+  { name: "description", content: "Vendors: send the times you could come for an on-site visit on a Prospect Horizon Properties job." },
   // New with the rebuild: the built page asks for its scripts before the head script below takes the invite key out
   // of the address, so without this each of those requests would carry the key in its Referer header. "origin" sends
   // only the site's address. (The old page leaked it the same way, to site.css only.)
@@ -56,16 +56,16 @@ export default function Vendors() {
   return (
     <NightPage titleId="v-title">
       <div className={pageCopyClass}>
-        <h1 id="v-title" className={nightH1Class}>Send your times for an on-site estimate</h1>
+        <h1 id="v-title" className={nightH1Class}>Send your times for an on-site visit</h1>
         <p>
-          Tell us about your business, pick the job, and tap every 2-hour window you could arrive. We match your times with the tenants' schedule and confirm one visit with you.
+          Tell us about your business, choose the job and tap every 2-hour window you could arrive. We match your times with the tenants' schedule and confirm one visit with you.
         </p>
         <div className="next mt-2 grid gap-2.5">
           <h2 className="font-sans text-lg font-semibold tracking-normal">What happens next</h2>
           <ol className={`next-steps m-0 grid list-decimal gap-1.5 pl-5 ${followMutedClass}`}>
             <li>We check your times against the tenants' schedule.</li>
             <li>We confirm one visit with you, with the street address if you don't have it yet.</li>
-            <li>You inspect the job and upload a written, itemized estimate on your vendor page.</li>
+            <li>You inspect the job and upload a written, itemized quote on your vendor page.</li>
           </ol>
         </div>
         <p>

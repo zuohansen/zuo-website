@@ -155,7 +155,7 @@ function Phone() {
             ) : (
               <li
                 key={i}
-                className={`msg max-w-[86%] px-3 py-2 text-sm leading-snug ${
+                className={`msg max-w-5/6 px-3 py-2 text-sm leading-snug ${
                   item.out
                     ? "out justify-self-end rounded-2xl rounded-br-sm bg-phone-out text-phone-bar"
                     : "justify-self-start rounded-2xl rounded-bl-sm bg-phone-in"

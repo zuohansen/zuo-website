@@ -254,7 +254,7 @@ export default function Pricing() {
                   </b>
                 </span>
                 <span
-                  className="paid-dot absolute top-1/2 h-4.5 w-4.5 [transform:translate(-50%,-50%)] rounded-full border-4 border-solid border-card bg-ink shadow-[0_0_0_2px_var(--ink)]"
+                  className="paid-dot absolute top-1/2 h-4.5 w-4.5 [transform:translate(-50%,-50%)] rounded-full border-4 border-solid border-card bg-ink ring-2 ring-ink"
                   id="calc-dot"
                   style={{ left: pct + "%" }}
                 />
@@ -346,7 +346,7 @@ export default function Pricing() {
 const FAQ: [string, string][] = [
   [
     "How can you charge no monthly fee?",
-    "We're paid from what we save you on repairs, not from your rent. When a repair costs less than its benchmark price, we keep half the saving. If we don't save you money, we don't earn anything.",
+    "We get paid from what we save you on repairs, not from your rent. When a repair costs less than its benchmark price, we keep half the saving. If we don't save you money, we don't earn anything.",
   ],
   [
     "What if a repair costs more than the benchmark?",

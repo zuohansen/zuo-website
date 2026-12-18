@@ -66,8 +66,8 @@ describe("W1. /visits/confirm", () => {
     expect(res.status).toBe(404);
     const html = await res.text();
     expectPrivatePage(res, html);
-    expect(html).toContain("<title>Link not valid · Prospect Horizon Properties</title>");
-    expect(pageData(html)).toEqual({ title: "Link not valid", view: "invalid" });
+    expect(html).toContain("<title>This link doesn't work · Prospect Horizon Properties</title>");
+    expect(pageData(html)).toEqual({ title: "This link doesn't work", view: "invalid" });
   });
 
   it("answers 404 for a missing, malformed or expired link", async () => {
@@ -172,7 +172,7 @@ describe("W1. /visits/confirm", () => {
     expect(pageData(await bad.text()).view).toBe("invalid");
     const pick = await post({ t: CONFIRM_TOKEN, start: "2030-01-18T12:00:00Z" });
     expect(pick.status).toBe(400);
-    expect(pageData(await pick.text())).toEqual({ title: "Pick a time", view: "pick-time", t: CONFIRM_TOKEN });
+    expect(pageData(await pick.text())).toEqual({ title: "Choose a time", view: "pick-time", t: CONFIRM_TOKEN });
     expect(await env.DB.prepare("SELECT count(*) AS n FROM visits").first("n")).toBe(0);
   });
 });

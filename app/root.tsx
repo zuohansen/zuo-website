@@ -1,6 +1,7 @@
-import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, useMatches } from "react-router";
+import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, useLocation, useMatches } from "react-router";
 import type { Route } from "./+types/root";
 import { POSTHOG_LOADER } from "./lib/posthog-snippet";
+import { SHARE_DESCRIPTION, SHARE_IMAGE, SHARE_IMAGE_ALT, previewFor } from "./lib/seo";
 import "./fonts.css";
 import "./app.css";
 
@@ -34,12 +35,31 @@ posthog.register({ environment: /^stag\\./.test(location.hostname) ? "staging" :
 export function Layout({ children }: { children: React.ReactNode }) {
   const matches = useMatches();
   const handle = (matches[matches.length - 1]?.handle ?? {}) as PageHandle;
+  const preview = previewFor(useLocation().pathname);
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
         <Meta />
+        {preview ? (
+          <>
+            {preview.searchDescription ? <meta name="description" content={preview.searchDescription} /> : null}
+            <meta property="og:site_name" content="Prospect Horizon Properties" />
+            <meta property="og:type" content="website" />
+            <meta property="og:title" content={preview.title} />
+            <meta property="og:description" content={SHARE_DESCRIPTION} />
+            <meta property="og:url" content={preview.url} />
+            <meta property="og:image" content={SHARE_IMAGE} />
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+            <meta property="og:image:alt" content={SHARE_IMAGE_ALT} />
+            <meta name="twitter:card" content="summary_large_image" />
+            <meta name="twitter:title" content={preview.title} />
+            <meta name="twitter:description" content={SHARE_DESCRIPTION} />
+            <meta name="twitter:image" content={SHARE_IMAGE} />
+          </>
+        ) : null}
         {handle.headScripts?.map((code, i) => <script key={i} dangerouslySetInnerHTML={{ __html: code }} />)}
         {handle.analytics ? <script dangerouslySetInnerHTML={{ __html: analyticsScript(handle.analytics) }} /> : null}
         <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -65,7 +85,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   return (
     <main className="mx-auto max-w-site px-5 py-24">
-      <h1 className="text-h2">{notFound ? "Page not found" : "Something went wrong"}</h1>
+      <h1 className="text-h2">{notFound ? "We can't find that page" : "Something went wrong"}</h1>
       <p className="mt-4">
         <a href="/">Go to the home page</a>
       </p>

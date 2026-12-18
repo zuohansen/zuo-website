@@ -55,7 +55,7 @@ export function JobCard({
   job: VendorJob;
   /** This card's number on the page, for the upload form's ids. */
   n: number;
-  /** "Thanks. We got your file." after an upload, on the first card only. */
+  /** "Thanks. We have your file." after an upload, on the first card only. */
   thanks?: string;
   reload: () => Promise<void>;
   uploaded: (count: number) => Promise<void>;
@@ -67,9 +67,9 @@ export function JobCard({
       <p className={metaClass}>{`${job.trade} · ${job.place}`}</p>
       <p>
         {job.visit
-          ? "Your visit is confirmed. After the visit, upload your written estimate below."
+          ? "Your visit is confirmed. After the visit, upload your written quote below."
           : job.open
-            ? "We'll check your times against the tenants' schedule and email you to confirm one visit. After the visit, you'll upload your estimate here."
+            ? "We'll check your times against the tenants' schedule and email you to confirm one visit. After the visit, you'll upload your quote here."
             : "This job is closed to new times."}
       </p>
       {job.visit ? (

@@ -130,7 +130,7 @@ export function AddressField({
           className="box-border max-h-72 overflow-auto p-1 outline-hidden"
           renderEmptyState={() => (
             <p className="px-3 py-2 text-sm text-muted">
-              {lookup === "none" ? "No matching addresses. Type the address in full." : "Looking up addresses…"}
+              {lookup === "none" ? "No matching addresses. Enter the address in full." : "Looking up addresses…"}
             </p>
           )}
         >

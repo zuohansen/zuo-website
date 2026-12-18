@@ -12,4 +12,6 @@ export default [
   route("tenants/invite", "routes/tenant-invite.tsx"),
   route("account/action", "routes/account-action.tsx"),
   route("reference", "routes/reference.tsx"),
+  // Any other address: the page-not-found page (prerendered at /404; the Worker serves it with status 404).
+  route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

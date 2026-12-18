@@ -196,7 +196,7 @@ export function ReferencePage() {
       <Section
         id="borders"
         title="Borders and shadows"
-        intro="Borders are 1px (border) or 2px (border-2). Shadows are Tailwind's four standard steps. Today the pop-up lists use shadow-lg, and the log-in dialog and the calculator card use shadow-xl."
+        intro="Borders are 1px (border) or 2px (border-2). Shadows are Tailwind's four standard steps. Today the pop-up lists use shadow-lg, and the calculator card uses shadow-xl."
       >
         <ul className="m-0 grid list-none grid-cols-2 gap-4 p-0 md:grid-cols-4">
           {BORDERS.map((b) => (

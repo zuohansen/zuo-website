@@ -36,7 +36,7 @@ async function suggest(request, env) {
   const body = await readJson(request);
   const q = typeof body.q === "string" ? body.q.trim().slice(0, 200) : "";
   const session = typeof body.session === "string" && SESSION.test(body.session) ? body.session : "";
-  if (q.length < 3 || !session) return reply({ ok: false, error: "Type at least 3 characters." }, 400);
+  if (q.length < 3 || !session) return reply({ ok: false, error: "Enter at least 3 characters." }, 400);
   const res = await fetch(`${PLACES}/places:autocomplete`, {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": env.GOOGLE_PLACES_KEY },

@@ -17,10 +17,13 @@ import { GoogleLogo } from "./SignInPage";
 import { PasswordField, busyClass, noStatus, phoneLinkClass, portalCardClass, portalFormClass, type Status } from "./shared";
 
 type View = "loading" | "signup" | "problem";
+// What a link problem shows: one line saying why, then one action. Without an action of its own, the page's usual
+// action shows ("Already joined? Sign in").
+type Problem = { why: string; action?: string };
 
 export function InvitePage() {
   const [view, setView] = useState<View>("loading");
-  const [problemText, setProblemText] = useState("");
+  const [problemText, setProblemText] = useState<Problem>({ why: "" });
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [password, setPassword] = useState("");
@@ -32,9 +35,9 @@ export function InvitePage() {
   const passwordRef = useRef<HTMLInputElement>(null);
   const problemRef = useRef<HTMLDivElement>(null);
 
-  const problem = (message: string) => {
+  const problem = (why: string, action?: string) => {
     flushSync(() => {
-      setProblemText(message);
+      setProblemText({ why, action });
       setView("problem");
     });
     problemRef.current?.focus();
@@ -45,7 +48,7 @@ export function InvitePage() {
     history.replaceState(history.state, "", location.pathname);
     let stop = false;
     (async () => {
-      if (!code.current) return problem("This link isn't complete. Copy the whole link from the email.");
+      if (!code.current) return problem("This link is incomplete.", "Copy the whole link from the email.");
       const [fb, res] = await Promise.all([
         loadFirebase(),
         fetch("/api/portal/invite/check", {
@@ -58,7 +61,7 @@ export function InvitePage() {
       firebase.current = fb;
       const data = res ? ((await res.json().catch(() => ({}))) as Record<string, string>) : {};
       if (!res || !res.ok || !data.ok) {
-        return problem(data.message || "We couldn't check this invite. Check your connection and refresh the page.");
+        return problem(data.message || "We couldn't check this link.", data.message ? undefined : "Check your connection and refresh the page.");
       }
       flushSync(() => {
         setEmail(data.email);
@@ -77,7 +80,7 @@ export function InvitePage() {
       location.replace(result.home || "/tenants");
       return;
     }
-    if (result.error === "invite_expired") return problem(result.message || "This invite has expired.");
+    if (result.error === "invite_expired") return problem(result.message || "This link has expired.");
     setStatus({ message: result.message || "We couldn't finish setting up your account. Please try again.", kind: "error" });
   };
 
@@ -150,7 +153,7 @@ export function InvitePage() {
         </p>
       </div>
       <Card className={portalCardClass} hidden={view !== "loading"}>
-        <p role="status">Checking your invite…</p>
+        <p role="status">Checking your link…</p>
       </Card>
       <Card className={portalCardClass} title="Create your account" hidden={view !== "signup"}>
         <Form className={portalFormClass} validationBehavior="aria" onSubmit={onSubmit}>
@@ -173,11 +176,15 @@ export function InvitePage() {
         </Button>
         <StatusMessage kind={status.kind ?? "error"}>{status.message}</StatusMessage>
       </Card>
-      <Card className={portalCardClass} title="This invite didn't work" tabIndex={-1} ref={problemRef} hidden={view !== "problem"}>
-        <p>{problemText}</p>
-        <p>
-          <LinkButton variant="quiet" href="/tenants">Already joined? Sign in</LinkButton>
-        </p>
+      <Card className={portalCardClass} title="This link doesn't work" tabIndex={-1} ref={problemRef} hidden={view !== "problem"}>
+        <p>{problemText.why}</p>
+        {problemText.action ? (
+          <p>{problemText.action}</p>
+        ) : (
+          <p>
+            <LinkButton variant="quiet" href="/tenants">Already joined? Sign in</LinkButton>
+          </p>
+        )}
       </Card>
     </NightPage>
   );

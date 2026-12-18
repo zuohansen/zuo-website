@@ -134,7 +134,7 @@ export function Parts({ suffix }: { suffix: string }) {
           <PasswordField id={`ref-password-${suffix}`} label="Password" />
           <PasswordField id={`ref-new-password-${suffix}`} label="New password" hint="At least 8 characters." />
           <PasswordField id={`ref-bad-password-${suffix}`} label="Password, with an error" error="Enter your password." />
-          <SelectField label="Trade" hint="Pick the closest match." placeholder="Choose" options={OPTIONS} />
+          <SelectField label="Trade" hint="Choose the closest match." placeholder="Choose" options={OPTIONS} />
           <SelectField label="Trade, chosen" options={OPTIONS} defaultSelectedKey="plumbing" />
           <SelectField label="Trade, with an error" placeholder="Choose" options={OPTIONS} error="Choose a trade." />
           <SelectField label="Trade, disabled" placeholder="Choose" options={OPTIONS} isDisabled />
@@ -239,9 +239,9 @@ export function Parts({ suffix }: { suffix: string }) {
             error: a longer message wraps onto a second line, and the icon stays at the top of it, so a long sentence in a narrow box still reads
             cleanly.
           </StatusMessage>
-          <FormStatus state="done">Thanks, we got it.</FormStatus>
+          <FormStatus state="done">Thanks. We have your details.</FormStatus>
           <FormStatus state="error">Something went wrong. Please try again.</FormStatus>
-          <PreviewNote>Preview: nothing is sent from this page.</PreviewNote>
+          <PreviewNote>Preview: this page isn't connected, so nothing is sent.</PreviewNote>
           <PrivacyNote>We never share your details.</PrivacyNote>
         </div>
       </section>
