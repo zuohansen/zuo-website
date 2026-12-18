@@ -9,7 +9,6 @@ import { HomeHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { track } from "../lib/analytics";
 import Hero from "../home/Hero";
-import Mission from "../home/Mission";
 import Problems from "../home/Problems";
 import How from "../home/How";
 import Results from "../home/Results";
@@ -65,7 +64,6 @@ export default function Home() {
       <HomeHeader />
       <main>
         <Hero />
-        <Mission />
         <Problems />
         <How />
         <Results />

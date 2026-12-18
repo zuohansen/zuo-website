@@ -10,7 +10,7 @@ describe("I1. Existing pages and APIs", () => {
     expect(res.status).toBe(200);
     const html = await res.text();
     expect(html).toContain("<title>Prospect Horizon Properties</title>");
-    expect(html).toContain("No monthly fee. We get paid only when we save you money.");
+    expect(html).toContain("No monthly fee. No markups. We get paid only when we save you money.");
   });
 
   it("serves the vendor pages", async () => {

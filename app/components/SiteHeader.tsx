@@ -34,7 +34,6 @@ export function SimpleHeader() {
 // ---------- The home page header ----------
 
 const SECTIONS = [
-  ["#mission", "Mission"],
   ["#problems", "What we fix"],
   ["#how", "How it works"],
   ["#pricing", "Pricing"],

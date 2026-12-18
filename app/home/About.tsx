@@ -9,7 +9,7 @@ const BRING: [string, string][] = [
   ],
   [
     "Delightful experiences for homeowners",
-    "At Realtor.com, I built delightful experiences for homeowners, such as a feature that shows homeowners how much their home is worth without listing it.",
+    "At Realtor.com, I built tools for homeowners, such as a feature that shows what their home is worth without listing it.",
   ],
   [
     "A remote landlord since 2017",

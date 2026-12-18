@@ -13,7 +13,6 @@ const VENDOR_PITCH =
 
 const LINKS: Record<FooterVariant, readonly (readonly [string, string])[]> = {
   home: [
-    ["#mission", "Mission"],
     ["#problems", "What we fix"],
     ["#how", "How it works"],
     ["#pricing", "Pricing"],

@@ -62,7 +62,7 @@ export default function Results() {
     <section className={`${sectionClass} tint bg-tint`} id="results" aria-labelledby="results-title">
       <Wrap>
         <div className={sectionHeadClass}>
-          <h2 id="results-title">What you get</h2>
+          <h2 id="results-title">What you can hold us to</h2>
         </div>
         <div className="outcomes mt-8 grid grid-cols-1 gap-5 md:mt-12 md:grid-cols-2">
           <Outcome
@@ -77,10 +77,31 @@ export default function Results() {
                 <QuoteRow letter="C" w="63%" price="$1,480" />
               </>
             }
-            title="Every price checked"
-            text="Each quote is compared with the published benchmark price for that job in your area, so you can check it yourself."
-            metric="3"
-            metricText="competitive quotes on every job above the amount you set"
+            title="Every quote itemized and checked"
+            text="Each quote is compared with its benchmark price, and the statement names the source, so you can check it yourself."
+            metric="3 to 5"
+            metricText="itemized quotes on every job above the amount you set"
+          />
+          <Outcome
+            view={
+              <>
+                <div className={demoHead}>
+                  <span>A text to you</span>
+                  <span>Tuesday, 9:06 AM</span>
+                </div>
+                <p className={theirs}>
+                  Hansen recommends quote A: $1,150, which is $204 under the benchmark. Reply YES to approve.
+                </p>
+                <p className={mine}>YES</p>
+                <p className="demo-note justify-self-center text-xs text-muted">
+                  Approved. The plumber is booked for Wednesday at 1 PM.
+                </p>
+              </>
+            }
+            title="You decide, by text or in your portal"
+            text="You see the options side by side with Hansen's recommendation. Small jobs under your limit go ahead without asking you."
+            metric="1 text"
+            metricText="to approve a repair"
           />
           <Outcome
             view={
@@ -106,27 +127,6 @@ export default function Results() {
             view={
               <>
                 <div className={demoHead}>
-                  <span>A text to you</span>
-                  <span>Tuesday, 9:06 AM</span>
-                </div>
-                <p className={theirs}>
-                  Hansen recommends quote A: $1,150, which is $204 under the benchmark. Reply YES to approve.
-                </p>
-                <p className={mine}>YES</p>
-                <p className="demo-note justify-self-center text-xs text-muted">
-                  Approved. The plumber is booked for Wednesday at 1 PM.
-                </p>
-              </>
-            }
-            title="Decisions by text"
-            text="You see the options side by side with Hansen's recommendation. Small jobs under your limit go ahead without asking you."
-            metric="1 text"
-            metricText="to approve a repair"
-          />
-          <Outcome
-            view={
-              <>
-                <div className={demoHead}>
                   <span>Your statement</span>
                   <span>Water heater</span>
                 </div>
@@ -140,7 +140,7 @@ export default function Results() {
               </>
             }
             title="We split every saving with you"
-            text="We never mark up a bill or take a fee from a vendor. Every job's numbers are on your statement."
+            text="We never mark up a bill or take a fee from a vendor. Every dollar is on your statement, traced to the vendor's invoice."
             metric="50/50"
             metricText="split of every dollar we save you"
           />

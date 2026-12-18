@@ -15,10 +15,11 @@ export default function Tenants() {
     <section className={sectionClass} id="tenants" aria-labelledby="tenants-title">
       <Wrap className="split grid grid-cols-1 items-start gap-7 md:grid-cols-12 md:gap-12 lg:gap-16">
         <div className={`${sectionHeadClass} md:col-span-5`}>
-          <h2 id="tenants-title">A home that's looked after</h2>
-          <p>Good repairs are part of being a good landlord. Your tenants get:</p>
+          <h2 id="tenants-title">Tenants who get answers stay longer</h2>
+          <p>Good repairs keep good tenants. Yours get:</p>
         </div>
-        <ul className="ticks m-0 grid list-none md:col-span-7 border-b border-line p-0">
+        <div className="md:col-span-7">
+        <ul className="ticks m-0 grid list-none border-b border-line p-0">
           {TICKS.map((t) => (
             <li
               key={t}
@@ -28,6 +29,10 @@ export default function Tenants() {
             </li>
           ))}
         </ul>
+        <p className="mt-4 text-sm text-muted">
+          Renters who are happy with repairs are 81% more likely to say they'll renew (AppFolio renter survey, 2026).
+        </p>
+        </div>
       </Wrap>
     </section>
   );

@@ -123,7 +123,7 @@ export default function Pricing() {
       <Wrap>
         <div className="pricing-grid grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] items-start gap-10 md:gap-12 lg:gap-18">
           <div className="pricing-copy grid min-w-0 gap-4">
-            <h2 id="pricing-title">No monthly fee. We're paid only when we save you money.</h2>
+            <h2 id="pricing-title">One way we make money: saving you money.</h2>
             <p className="text-xl leading-normal text-muted">
               We look after your tenants, rent and repairs for no monthly fee. When we get a repair done for less than its benchmark price, we split the saving with you 50/50. There are no other fees.
             </p>
@@ -306,7 +306,7 @@ export default function Pricing() {
           </Card>
         </div>
 
-        <div className="pricing-more mt-12 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 md:mt-16 md:grid-cols-2 lg:gap-x-18">
+        <div className="pricing-more mt-12 grid grid-cols-[minmax(0,1fr)] md:mt-16">
           <div className="grid min-w-0 content-start gap-3.5">
             <h3>What we never charge</h3>
             <ul className="ticks never m-0 grid list-none border-b border-solid border-line p-0">
@@ -327,12 +327,6 @@ export default function Pricing() {
                 </li>
               ))}
             </ul>
-          </div>
-          <div className="grid min-w-0 content-start gap-3.5">
-            <h3>A real example</h3>
-            <p className="text-muted">
-              One owner's manager charged 8% of the rent on paper. With leasing, renewal and admin fees, the total came to 10.7% of the rent collected over almost five years. That owner is Hansen, our founder.
-            </p>
           </div>
         </div>
 

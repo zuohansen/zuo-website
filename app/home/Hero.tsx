@@ -227,15 +227,14 @@ export default function Hero() {
       >
         <div className="hero-copy grid max-w-2xl min-w-0 gap-6 lg:col-span-7">
           <p className="kicker text-base text-balance text-night-muted">
-            For landlords tired of paying a manager who does nothing, then takes their time on repairs
+            For landlords tired of padded repair bills, unanswered calls and fees that keep adding up
           </p>
           <h1 id="home-title" tabIndex={-1}>
-            No monthly fee. We get paid only when we save you money.
+            No monthly fee. No markups. We get paid only when we save you money.
           </h1>
           <p className="lede max-w-2xl text-xl leading-normal text-night-muted">
-            A typical property manager takes 10% to 12% of your rent every month in addition to any markup they charge
-            on repairs. We charge no monthly fee. We look after your tenants, rent and repairs, and when a repair comes
-            in under the published benchmark price for that job in your area, we split the saving with you 50/50.
+            Many managers take 8% to 12% of your rent, then add 10% to 20% to every repair bill. We take neither. We get
+            paid only when a repair comes in under its benchmark price, and we split that saving with you 50/50.
           </p>
           <div className="actions flex flex-wrap gap-3">
             <LinkButton href="#contact" trackCta>
