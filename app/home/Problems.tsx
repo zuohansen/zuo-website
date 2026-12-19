@@ -8,7 +8,7 @@ const DOES = "What we do instead";
 const ROWS = [
   {
     problem: "Repair bills padded 10% to 20%",
-    seen: "Many managers add 10% to 20% to every repair bill, then won't show you the vendor's invoice.",
+    seen: "Many property managers add 10% to 20% to every repair bill, then won't show you the vendor's invoice.",
     lead: "No markups. Ever.",
     does: "We never add to a bill, take a fee from a vendor or send our own crew. You get the vendor's own invoice, with before and after photos.",
   },

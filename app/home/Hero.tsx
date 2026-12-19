@@ -233,7 +233,7 @@ export default function Hero() {
             No monthly fee. No markups. We get paid only when we save you money.
           </h1>
           <p className="lede max-w-2xl text-xl leading-normal text-night-muted">
-            Many managers take 10% to 12% of your rent, then add 10% to 20% to every repair bill. We take neither. We get
+            Many property managers take 10% to 12% of your rent, then add 10% to 20% to every repair bill. We take neither. We get
             paid only when a repair comes in under its benchmark price, and we split that saving with you 50/50.
           </p>
           <div className="actions flex flex-wrap gap-3">
