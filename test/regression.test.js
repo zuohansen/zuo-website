@@ -9,7 +9,7 @@ describe("I1. Existing pages and APIs", () => {
     const res = await SELF.fetch(`${SITE}/`);
     expect(res.status).toBe(200);
     const html = await res.text();
-    expect(html).toContain("<title>Prospect Horizon Properties</title>");
+    expect(html).toContain("<title>Property management with no monthly fee · Prospect Horizon Properties</title>");
     expect(html).toContain("No monthly fee. No markups. We get paid only when we save you money.");
   });
 
