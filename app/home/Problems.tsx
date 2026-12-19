@@ -45,7 +45,7 @@ export default function Problems() {
         <div className={sectionHeadClass}>
           <h2 id="problems-title">Four things no landlord should put up with</h2>
           <p>
-            Landlords say the same things about their managers, again and again. Here's what they put up with, and what we
+            Landlords say the same things about their property managers, again and again. Here's what they put up with, and what we
             do instead.
           </p>
         </div>
@@ -83,7 +83,7 @@ export default function Problems() {
           </tbody>
         </table>
         <p className="mt-4 text-sm text-muted">
-          Sources: NARPM, the managers' trade association, via Tellus (fees); BiggerPockets and iPropertyManagement
+          Sources: NARPM, the property managers' trade association, via Tellus (fees); BiggerPockets and iPropertyManagement
           (markups); landlords' posts on BiggerPockets and Reddit (approvals); Hemlane (repair times).
         </p>
         <div className="leave mt-10 grid max-w-2xl gap-2">

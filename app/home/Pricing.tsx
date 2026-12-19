@@ -130,7 +130,7 @@ export default function Pricing() {
             <dl className="fees mx-0 mt-2.5 mb-0 grid border-b border-solid border-line">
               <Fee figure="$0">
                 <p>
-                  <b>Monthly fee.</b> Tenant messages at any hour, rent collection, repairs and vendors, and your monthly statement are all included. A typical manager charges 10% to 12% of the rent for a single-family home, according to{" "}
+                  <b>Monthly fee.</b> Tenant messages at any hour, rent collection, repairs and vendors, and your monthly statement are all included. A typical property manager charges 10% to 12% of the rent for a single-family home, according to{" "}
                   <Link href="https://homeguide.com/costs/property-management-fees" target="_blank" rel="noopener">
                     HomeGuide
                   </Link>
@@ -148,7 +148,7 @@ export default function Pricing() {
                     inputProps={{ min: "0", step: "50" }}
                   />
                   <p className="mini-out text-sm [&_strong]:text-ink [&_strong]:tabular-nums" aria-live="polite">
-                    A typical manager: <strong id="rent-low">{fmt(Math.round(rentYear * RATES.typicalLow))}</strong> to{" "}
+                    A typical property manager: <strong id="rent-low">{fmt(Math.round(rentYear * RATES.typicalLow))}</strong> to{" "}
                     <strong id="rent-high">{fmt(Math.round(rentYear * RATES.typicalHigh))}</strong> a year. With us: <strong>$0</strong> a year.
                   </p>
                 </div>
