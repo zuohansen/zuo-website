@@ -9,13 +9,16 @@
 
 import { useEffect } from "react";
 import { track } from "../lib/analytics";
+import { useLocale, type Locale } from "../i18n/locale";
 
 export const INTRO_BOOKING_URL =
   "https://calendar.google.com/calendar/appointments/schedules/AcZssZ06i-8INhorH7WSl5n77mhu7c96yaEOnUI-1kzHpZFmQ0tedcrwy4GoZUNT5hqm_oQe8bRRoZS2";
 export const INTRO_BOOKING_LINK = "https://calendar.app.google/ETWLNXf7DsEbw4na9";
 
 /** Google's embed address for a booking page: the same page with gv=true (Google's own "website embed" option). */
-const embedUrl = (url: string) => `${url}${url.includes("?") ? "&" : "?"}gv=true`;
+// hl asks Google for the page's language (es-419 is Latin American Spanish).
+const GOOGLE_HL: Record<Locale, string> = { en: "en", zh: "zh-CN", es: "es-419" };
+const embedUrl = (url: string, locale: Locale) => `${url}${url.includes("?") ? "&" : "?"}gv=true&hl=${GOOGLE_HL[locale]}`;
 
 /** The step's words, in the page's language (contactMessages[locale].book). */
 export type BookMessages = {
@@ -28,6 +31,7 @@ export type BookMessages = {
 };
 
 export function BookIntro({ first, messages: t }: { first: string; messages: BookMessages }) {
+  const locale = useLocale();
   useEffect(() => {
     if (INTRO_BOOKING_URL) track("intro_booking_shown");
   }, []);
@@ -37,7 +41,7 @@ export function BookIntro({ first, messages: t }: { first: string; messages: Boo
       <h3 className="text-lg font-semibold">{t.title}</h3>
       <p>{t.text(first)}</p>
       <iframe
-        src={embedUrl(INTRO_BOOKING_URL)}
+        src={embedUrl(INTRO_BOOKING_URL, locale)}
         title={t.frameTitle}
         className="h-160 w-full rounded-lg border border-line bg-white"
         loading="lazy"

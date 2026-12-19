@@ -1,4 +1,5 @@
 import { isRouteErrorResponse, Links, Meta, Outlet, Scripts, useLocation, useMatches } from "react-router";
+import { I18nProvider } from "react-aria-components";
 import type { Route } from "./+types/root";
 import { POSTHOG_LOADER } from "./lib/posthog-snippet";
 import { SITE_URL, previewFor } from "./lib/seo";
@@ -46,6 +47,8 @@ function alternateLinks(pathname: string) {
     { hrefLang: "x-default", href: url("en") },
   ];
 }
+
+const ARIA_LOCALE: Record<Locale, string> = { en: "en-US", zh: "zh-CN", es: "es-MX" };
 
 export function Layout({ children }: { children: React.ReactNode }) {
   const matches = useMatches();
@@ -97,7 +100,8 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {children}
+        {/* React Aria's own labels and announcements follow the page's language, not the browser's. */}
+        <I18nProvider locale={ARIA_LOCALE[locale]}>{children}</I18nProvider>
         <Scripts />
       </body>
     </html>
