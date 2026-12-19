@@ -9,6 +9,10 @@ export const SITE_URL = "https://prospecthorizon.properties";
 export const SHARE_IMAGE = `${SITE_URL}/og/prospect-horizon.png`;
 export const SHARE_IMAGE_ALT = "A street of small rentals at night, with the words: Prospect Horizon Properties";
 
+/** The home page's <title>: what people search for first, then the name. Search engines show about 60 characters,
+ *  so the words that matter come before the name. */
+export const HOME_TITLE = "Property management with no monthly fee · Prospect Horizon Properties";
+
 /** Every public page's preview summary: today's home page headline. */
 export const SHARE_DESCRIPTION = "No monthly fee. No markups. We get paid only when we save you money.";
 
@@ -20,7 +24,7 @@ type Preview = {
 };
 
 const PREVIEWS: Record<string, Preview> = {
-  "/": { title: "Prospect Horizon Properties" },
+  "/": { title: HOME_TITLE },
   "/vendors": { title: "Send your times for an on-site visit · Prospect Horizon Properties" },
   "/vendors/sign-in": {
     title: "Sign in to your vendor page · Prospect Horizon Properties",

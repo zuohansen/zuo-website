@@ -8,6 +8,8 @@ import type { PageHandle } from "../root";
 import { HomeHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { track } from "../lib/analytics";
+import { HOME_TITLE } from "../lib/seo";
+import { homeStructuredData } from "../lib/structured-data";
 import Hero from "../home/Hero";
 import Problems from "../home/Problems";
 import How from "../home/How";
@@ -18,14 +20,17 @@ import About from "../home/About";
 import Contact from "../home/Contact";
 
 export const meta: Route.MetaFunction = () => [
-  { title: "Prospect Horizon Properties" },
+  { title: HOME_TITLE },
   { tagName: "link", rel: "canonical", href: "https://prospecthorizon.properties/" },
   {
+    // About 160 characters, which is what search results show.
     name: "description",
     content:
-      "Property management with no monthly fee. We get paid only when we save you money on a repair. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto.",
+      "No monthly fee and no repair markups. We get paid only when a repair comes in under its benchmark price. In New York City, the Tri-State area, Atlanta and Toronto.",
   },
   { name: "claude:viewport-fit-sides", content: "cover" },
+  // Who we are, what we offer, where, and the FAQ, for search and AI answer engines (app/lib/structured-data.ts).
+  { "script:ld+json": homeStructuredData() },
 ];
 
 export const handle: PageHandle = {

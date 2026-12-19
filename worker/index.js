@@ -89,6 +89,23 @@ const OLD_PAGES = {
   "/account-action.html": "/account/action",
 };
 
+// What search engines and AI crawlers may read. Every crawler, AI answer engines included (ChatGPT, Claude, Perplexity,
+// Google), may read every page except the data addresses and the analytics relay. The private pages (vendors, portal)
+// stay readable on purpose: they answer "noindex" (see fetch below), and a crawler has to load a page to see that. A
+// page blocked here could still be listed, by its address alone, if another site links to it.
+// Staging blocks everything: many AI crawlers obey robots.txt but ignore the "noindex" header.
+// The pages search engines may list are in public/sitemap.xml.
+const ROBOTS = `User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /relay/
+
+Sitemap: https://prospecthorizon.properties/sitemap.xml
+`;
+const ROBOTS_STAGING = `User-agent: *
+Disallow: /
+`;
+
 // The build's files in /assets/ have a fingerprint of their contents in their names, so a changed file always gets a
 // new name. Browsers may keep them for a year without asking again.
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -130,6 +147,11 @@ async function route(request, env, ctx) {
   // Covers /reference, /reference/, /reference.html and its data file.
   if (env.ENVIRONMENT !== "staging" && /^\/reference(\/|\.|$)/i.test(url.pathname)) {
     return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+  }
+  if (url.pathname === "/robots.txt") {
+    return new Response(env.ENVIRONMENT === "staging" ? ROBOTS_STAGING : ROBOTS, {
+      headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "public, max-age=3600" },
+    });
   }
   const channel = CHANNELS[url.pathname.replace(/\/+$/, "").toLowerCase()];
   if (channel) return Response.redirect(`${url.origin}/?${channel}`, 302);
