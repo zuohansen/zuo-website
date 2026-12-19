@@ -8,9 +8,12 @@ import { NightSection, nightCopyClass, nightH1Class } from "../components/NightP
 import { SimpleHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { GROUND, HOUSES, STARS, WINDOWS, WINDOWS_ON } from "../home/hero-scene";
+import { localeFromPath, localizedPath, useLocale } from "../i18n/locale";
+import { getMessages } from "../i18n/messages";
+import { useT } from "../i18n/useT";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "Page not found · Prospect Horizon Properties" },
+export const meta: Route.MetaFunction = ({ location }) => [
+  { title: getMessages(localeFromPath(location.pathname)).notFound.title },
   { name: "robots", content: "noindex, nofollow" },
 ];
 
@@ -62,23 +65,25 @@ function NightStreet() {
 }
 
 export default function NotFound() {
+  const t = useT();
+  const locale = useLocale();
   return (
     <>
-      <SimpleHeader />
+      <SimpleHeader languageSwitch />
       <main>
         <NightSection titleId="nf-title" tone="night" className="relative isolate overflow-hidden pb-48 md:pb-60 lg:pb-72">
           <NightStreet />
           <div className={`${nightCopyClass} relative`}>
             <h1 id="nf-title" className={nightH1Class}>
-              We can't find that page
+              {t.notFound.heading}
             </h1>
             <p>
-              <a href="/">Go to the home page</a>
+              <a href={localizedPath("/", locale)}>{t.common.homeLink}</a>
             </p>
           </div>
         </NightSection>
       </main>
-      <SiteFooter variant="vendor-pages" analytics={false} />
+      <SiteFooter variant="vendor-pages" analytics={false} languages />
     </>
   );
 }

@@ -17,30 +17,37 @@ export const INTRO_BOOKING_LINK = "https://calendar.app.google/ETWLNXf7DsEbw4na9
 /** Google's embed address for a booking page: the same page with gv=true (Google's own "website embed" option). */
 const embedUrl = (url: string) => `${url}${url.includes("?") ? "&" : "?"}gv=true`;
 
-export function BookIntro({ first }: { first: string }) {
+/** The step's words, in the page's language (contactMessages[locale].book). */
+export type BookMessages = {
+  title: string;
+  text: (first: string) => string;
+  frameTitle: string;
+  cantSee: string;
+  open: string;
+  end: string;
+};
+
+export function BookIntro({ first, messages: t }: { first: string; messages: BookMessages }) {
   useEffect(() => {
     if (INTRO_BOOKING_URL) track("intro_booking_shown");
   }, []);
   if (!INTRO_BOOKING_URL) return null;
   return (
     <div className="book-intro grid gap-3 border-t border-line pt-4" id="c-book">
-      <h3 className="text-lg font-semibold">Book your intro call now</h3>
-      <p>
-        {first ? `${first}, choose` : "Choose"} a time for a 30-minute video call with Hansen. You'll get a calendar invitation with
-        the Google Meet link.
-      </p>
+      <h3 className="text-lg font-semibold">{t.title}</h3>
+      <p>{t.text(first)}</p>
       <iframe
         src={embedUrl(INTRO_BOOKING_URL)}
-        title="Book a 30-minute intro call"
+        title={t.frameTitle}
         className="h-160 w-full rounded-lg border border-line bg-white"
         loading="lazy"
       />
       <p className="text-sm text-muted">
-        Can't see the times?{" "}
+        {t.cantSee}{" "}
         <a href={INTRO_BOOKING_LINK} target="_blank" rel="noopener" onClick={() => track("intro_booking_opened")}>
-          Open the booking page
+          {t.open}
         </a>
-        .
+        {t.end}
       </p>
     </div>
   );

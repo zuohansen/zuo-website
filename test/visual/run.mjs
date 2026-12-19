@@ -35,6 +35,8 @@ const PIXEL_TOLERANCE = 0.1;
 // The pages and states. Each "view" is a page at a size and colour setting.
 const PAGES = [
   { name: "home", path: "/" },
+  { name: "home-zh", path: "/zh" },
+  { name: "home-es", path: "/es" },
   { name: "vendors", path: "/vendors" },
   { name: "vendors-invited", path: "/vendors?job=demo-gutter&k=demo" },
   { name: "vendors-sign-in", path: "/vendors/sign-in" },

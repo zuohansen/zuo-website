@@ -86,6 +86,15 @@
   color-scheme: dark;
 }
 
+/* Chinese pages (<html lang="zh-Hans">, and any element marked lang="zh", like the language menu's 中文): the Latin
+   letters keep Public Sans and Source Serif 4, and the Chinese characters come from the device's own sans fonts
+   (PingFang SC on Apple, Microsoft YaHei on Windows, Noto Sans on Android and Linux). There is no Chinese serif and no
+   font download, so nothing slows the page. The headings' serif falls back to the same sans stack. */
+:lang(zh) {
+  --sans: "Public Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+  --serif: "Source Serif 4", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+}
+
 /* Only the site's own colours exist: Tailwind's built-in palette is switched off. */
 @theme {
   --color-*: initial;
@@ -199,6 +208,8 @@
   :focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; }
   h1, h2, h3 { margin: 0; text-wrap: balance; }
   h1, h2 { font-family: var(--serif); font-weight: 600; letter-spacing: -0.015em; }
+  /* Tight letter spacing is for Latin headings; Chinese characters sit on an even grid. */
+  :lang(zh) :is(h1, h2) { letter-spacing: 0; }
   h1 { @apply text-h1; }
   h2 { @apply text-h2; }
   h3 { @apply text-xl font-semibold; }

@@ -1,46 +1,28 @@
 import { Wrap } from "../components/Wrap";
+import { useMessages } from "../i18n/useMessages";
+import { aboutMessages } from "../i18n/messages/home/about";
 
-// The about section: Hansen as a landlord, and what he brings.
-
-const BRING: [string, string][] = [
-  [
-    "AI agents for complex investigations",
-    "At Meta, I built AI agents for complex investigative workflows. They cut review volume by 60% and the time to a decision from 23 hours to 2 hours.",
-  ],
-  [
-    "Delightful experiences for homeowners",
-    "At Realtor.com, I built tools for homeowners, such as a feature that shows what their home is worth without listing it.",
-  ],
-  [
-    "A remote landlord since 2017",
-    "I've been a remote landlord since 2017, managing properties in Toronto and Atlanta from New York.",
-  ],
-];
+// The about section: Hansen as a landlord, and what he brings. The words are in app/i18n/messages/home/about.ts.
 
 export default function About() {
+  const t = useMessages(aboutMessages);
   return (
     <section className="section py-16 md:py-24 lg:py-28" id="about" aria-labelledby="about-title">
       <Wrap className="about-grid grid grid-cols-[minmax(0,1fr)] items-start gap-10 md:gap-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:gap-20">
         <div className="about-intro grid min-w-0 gap-5">
-          <h2 id="about-title">Run by a landlord who builds AI systems</h2>
-          <p className="lede text-xl leading-normal text-muted">
-            Prospect Horizon Properties is run by me, Hansen Zuo. I own rental homes in Toronto and Atlanta and manage them from New York. I've spent my career building software that makes fast, careful decisions at scale.
-          </p>
+          <h2 id="about-title">{t.title}</h2>
+          <p className="lede text-xl leading-normal text-muted">{t.lede}</p>
           <div className="story grid max-w-prose gap-4 text-lg">
-            <h3 className="mt-2">I'm a landlord too</h3>
-            <p>I've used property managers for my rentals since 2017. They kept problems away from me, and I valued that.</p>
-            <p>
-              Repairs were the problem. Quotes were passed along with little checking. Three vendors got three-quarters of my repair spending. When a tenant moved out, the house sat empty for 40 days. Once every fee was added up, I paid almost 11% of the rent. The agreement said 8%.
-            </p>
-            <p>
-              I started Prospect Horizon Properties to run repairs the way I want them run for my own home: every quote checked, every dollar shown, no markup on any bill, and no fee for the months when nothing needs doing.
-            </p>
+            <h3 className="mt-2">{t.storyTitle}</h3>
+            {t.story.map((text) => (
+              <p key={text}>{text}</p>
+            ))}
           </div>
         </div>
         <div>
-          <h3>What I bring</h3>
+          <h3>{t.bringTitle}</h3>
           <ul className="bring mx-0 mt-4 mb-0 grid list-none border-b border-solid border-line p-0">
-            {BRING.map(([title, text]) => (
+            {t.bring.map(([title, text]) => (
               <li key={title} className="grid gap-1 border-t border-solid border-line py-4">
                 <b className="font-semibold">{title}</b>
                 <p className="text-base text-muted">{text}</p>

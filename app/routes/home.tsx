@@ -8,6 +8,8 @@ import type { PageHandle } from "../root";
 import { HomeHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { track } from "../lib/analytics";
+import { homeMeta } from "../lib/seo";
+import { localeFromPath } from "../i18n/locale";
 import Hero from "../home/Hero";
 import Problems from "../home/Problems";
 import How from "../home/How";
@@ -17,16 +19,15 @@ import Pricing from "../home/Pricing";
 import About from "../home/About";
 import Contact from "../home/Contact";
 
-export const meta: Route.MetaFunction = () => [
-  { title: "Prospect Horizon Properties" },
-  { tagName: "link", rel: "canonical", href: "https://prospecthorizon.properties/" },
-  {
-    name: "description",
-    content:
-      "Property management with no monthly fee. We get paid only when we save you money on a repair. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto.",
-  },
-  { name: "claude:viewport-fit-sides", content: "cover" },
-];
+export const meta: Route.MetaFunction = ({ location }) => {
+  const { title, description, canonical } = homeMeta(localeFromPath(location.pathname));
+  return [
+    { title },
+    { tagName: "link", rel: "canonical", href: canonical },
+    { name: "description", content: description },
+    { name: "claude:viewport-fit-sides", content: "cover" },
+  ];
+};
 
 export const handle: PageHandle = {
   headScripts: [
@@ -72,7 +73,7 @@ export default function Home() {
         <About />
         <Contact />
       </main>
-      <SiteFooter variant="home" />
+      <SiteFooter variant="home" languages />
     </>
   );
 }

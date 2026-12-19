@@ -2,7 +2,10 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { flushSync } from "react-dom";
 import { LinkButton } from "../components/Button";
 import { wrapClass } from "../components/Wrap";
-import { GROUND, HOUSES, STARS, THREAD, WINDOWS, WINDOWS_ON } from "./hero-scene";
+import { GROUND, HOUSES, STARS, WINDOWS, WINDOWS_ON } from "./hero-scene";
+import { useMessages } from "../i18n/useMessages";
+import { useLocale } from "../i18n/locale";
+import { heroMessages } from "../i18n/messages/home/hero";
 import "./hero.css";
 
 // Sizes follow Tailwind's standard scales; breakpoints are mobile-first (sm = 640px, lg = 1024px).
@@ -92,6 +95,8 @@ function Street() {
 /** The owner's phone. Every 2.8 seconds the thread slides up by one item, and that item moves to the end, so the
  *  texts loop. It pauses while the pointer is over the messages, and stays still for reduced motion. */
 function Phone() {
+  const t = useMessages(heroMessages);
+  const texts = t.thread;
   const [start, setStart] = useState(0);
   const threadRef = useRef<HTMLOListElement>(null);
   const paused = useRef(false);
@@ -111,7 +116,7 @@ function Phone() {
       const t = window.setTimeout(() => {
         timeouts.delete(t);
         // Move the first item to the end and undo the slide in the same frame, so nothing jumps.
-        flushSync(() => setStart((s) => (s + 1) % THREAD.length));
+        flushSync(() => setStart((s) => (s + 1) % texts.length));
         thread.style.transition = "none";
         thread.style.transform = "";
       }, 720);
@@ -121,15 +126,15 @@ function Phone() {
       window.clearInterval(timer);
       timeouts.forEach((t) => window.clearTimeout(t));
     };
-  }, []);
+  }, [texts.length]);
 
-  const items = THREAD.map((item, i) => ({ item, i }));
+  const items = texts.map((item, i) => ({ item, i }));
   const shown = [...items.slice(start), ...items.slice(0, start)];
 
   return (
     <figure
       className="phone m-0 grid w-full max-w-sm justify-self-center overflow-hidden rounded-3xl border-8 border-solid border-house bg-phone-bg text-phone-ink shadow-[0_40px_80px_-30px_color-mix(in_srgb,var(--house)_75%,transparent),0_0_0_1px_var(--night-line)]"
-      aria-label="Example: the text messages an owner gets from Hansen at Prospect Horizon Properties about a gutter cleaning and a roof leak"
+      aria-label={t.phoneLabel}
     >
       {/* As before, the bar's span colour (phone-muted) also applies to the avatar, so its mark is grey, not amber. */}
       <div className="phone-top flex items-center gap-2.5 border-b border-phone-line bg-phone-bar px-4 pt-3.5 pb-3 [&_span]:text-xs [&_span]:text-phone-muted">
@@ -138,7 +143,7 @@ function Phone() {
         </span>
         <div>
           <b className="block text-sm leading-tight">Hansen</b>
-          <span>Prospect Horizon Properties · Example</span>
+          <span>{`Prospect Horizon Properties · ${t.phoneExample}`}</span>
         </div>
       </div>
       <div
@@ -148,9 +153,9 @@ function Phone() {
       >
         <ol className="thread m-0 grid list-none gap-2.5 p-0" id="thread" ref={threadRef}>
           {shown.map(({ item, i }) =>
-            item.kind === "day" ? (
+            "day" in item ? (
               <li key={i} className="day justify-self-center py-0.5 text-xs font-semibold text-phone-muted">
-                {item.text}
+                {item.day}
               </li>
             ) : (
               <li
@@ -183,7 +188,7 @@ function Phone() {
         className="phone-input mx-3 mt-2.5 mb-3 rounded-full border border-phone-line px-3.5 py-2 text-sm text-phone-muted"
         aria-hidden="true"
       >
-        Text message
+        {t.phoneInput}
       </div>
     </figure>
   );
@@ -191,6 +196,9 @@ function Phone() {
 
 /** The first screen: the street at night, the promise, two calls to action, and the owner's phone. */
 export default function Hero() {
+  const t = useMessages(heroMessages);
+  // Chinese breaks between any two characters; keep-all makes the headline break only after its commas and full stops.
+  const keepPhrases = useLocale() === "zh" ? "break-keep" : undefined;
   return (
     <section
       className="hero relative isolate grid min-h-[calc(100svh_-_var(--header-h)_-_env(safe-area-inset-top,0px))] items-center overflow-hidden bg-night pt-10 pb-40 md:pt-16 md:pb-48 lg:pt-18 lg:pb-56 text-night-ink"
@@ -227,26 +235,24 @@ export default function Hero() {
       >
         <div className="hero-copy grid max-w-2xl min-w-0 gap-6 lg:col-span-7">
           <p className="kicker text-base text-balance text-night-muted">
-            For landlords tired of padded repair bills, unanswered calls and fees that keep adding up
+            {t.kicker}
           </p>
-          <h1 id="home-title" tabIndex={-1}>
-            No monthly fee. No markups. We get paid only when we save you money.
+          <h1 id="home-title" tabIndex={-1} className={keepPhrases}>
+            {t.headline}
           </h1>
           <p className="lede max-w-2xl text-xl leading-normal text-night-muted">
-            Many property managers take 10% to 12% of your rent, then add 10% to 20% to every repair bill. We take neither. We get
-            paid only when a repair comes in under its benchmark price, and we split that saving with you 50/50.
+            {t.lede}
           </p>
           <div className="actions flex flex-wrap gap-3">
-            <LinkButton href="#contact" trackCta>
-              Tell us about your property
+            <LinkButton href="#contact" trackCta={heroMessages.en.ctaContact}>
+              {t.ctaContact}
             </LinkButton>
-            <LinkButton href="#pricing" variant="ghost" trackCta>
-              See pricing
+            <LinkButton href="#pricing" variant="ghost" trackCta={heroMessages.en.ctaPricing}>
+              {t.ctaPricing}
             </LinkButton>
           </div>
           <p className="where text-sm text-night-muted">
-            Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto. Coming soon across the
-            U.S. and Canada.
+            {t.where}
           </p>
         </div>
         <div className="grid lg:col-span-5">

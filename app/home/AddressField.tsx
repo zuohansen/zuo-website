@@ -3,7 +3,8 @@
 // one fills in the street, city, state and ZIP code; the unit stays the lead's to type. The lead can always ignore the
 // list and type the address by hand. If suggestions aren't available, the box works as a plain text box.
 //
-// Built with React Aria's ComboBox in the site's look; Google's terms ask for "Powered by Google" under the list.
+// Built with React Aria's ComboBox in the site's look; Google's terms ask for "Powered by Google" under the list,
+// so that line stays in English in every language. The other words come from the contact messages (`address`).
 
 import { useEffect, useRef, useState, type Ref } from "react";
 import { ComboBox, Input, ListBox, ListBoxItem } from "react-aria-components";
@@ -13,6 +14,8 @@ import { itemStyles } from "../components/kit/ListBox";
 
 export type PickedAddress = { street: string; city: string; state: string; zip: string; country: string };
 type Suggestion = { id: string; main: string; secondary: string };
+/** The box's own words, in the page's language (contactMessages[locale].address). */
+export type AddressMessages = { hint: string; none: string; looking: string };
 
 const newSession = () => {
   const bytes = new Uint8Array(24);
@@ -31,9 +34,9 @@ async function ask(path: string, body: unknown) {
 }
 
 export function AddressField({
-  id, name, label, value, onChange, onBlur, onPick, error, inputRef, enabled,
+  id, name, label, messages, value, onChange, onBlur, onPick, error, inputRef, enabled,
 }: {
-  id: string; name: string; label: string; value: string; onChange: (v: string) => void; onBlur: () => void;
+  id: string; name: string; label: string; messages: AddressMessages; value: string; onChange: (v: string) => void; onBlur: () => void;
   onPick: (a: PickedAddress) => void; error?: string; inputRef?: Ref<HTMLInputElement>; enabled: boolean;
 }) {
   const [items, setItems] = useState<Suggestion[]>([]);
@@ -122,7 +125,7 @@ export function AddressField({
         onBlur={onBlur}
         className={(renderProps) => inputStyles({ ...renderProps, className: "min-h-11" })}
       />
-      {enabled ? <Description className="sr-only">Start typing to see matching addresses.</Description> : null}
+      {enabled ? <Description className="sr-only">{messages.hint}</Description> : null}
       <FieldError>{error}</FieldError>
       <Popover className="min-w-(--trigger-width)">
         <ListBox
@@ -130,7 +133,7 @@ export function AddressField({
           className="box-border max-h-72 overflow-auto p-1 outline-hidden"
           renderEmptyState={() => (
             <p className="px-3 py-2 text-sm text-muted">
-              {lookup === "none" ? "No matching addresses. Enter the address in full." : "Looking up addresses…"}
+              {lookup === "none" ? messages.none : messages.looking}
             </p>
           )}
         >
