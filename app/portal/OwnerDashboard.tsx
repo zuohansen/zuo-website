@@ -12,7 +12,9 @@ import { FieldRow, InputField, SelectField } from "../components/fields";
 import { Button as KitButton } from "../components/kit/Button";
 import { Checkbox } from "../components/kit/Checkbox";
 import { DropZone } from "../components/kit/DropZone";
+import { Menu, MenuItem, MenuTrigger } from "../components/kit/Menu";
 import { Radio, RadioGroup } from "../components/kit/RadioGroup";
+import { Icon } from "../components/Icon";
 import { StatusMessage, type StatusKind } from "../components/StatusMessage";
 import { track } from "../lib/analytics";
 import { COUNTRIES, FIELD_MESSAGES, REGIONS, fieldErrors, leaseDates, money, placeLabel, send } from "./format";
@@ -48,6 +50,8 @@ const none: Note = { message: "", kind: "working" };
 
 const MAX_PDF = 20 * 1024 * 1024;
 const subClass = "text-lg font-semibold";
+/** A form the owner opened from the Manage menu. */
+const panelClass = "rounded-lg bg-tint p-4";
 const badgeClass = "inline-flex items-center rounded-full border border-line bg-tint px-2.5 py-0.5 text-sm font-semibold text-ink";
 
 /** Sends a PDF to the server: a new lease (with its details in headers) or a new version of one. */
@@ -286,21 +290,42 @@ function LeaseCard({ lease, properties, reload, onDeleted }: {
   const statusLabel = { draft: "Draft", active: "Active", ended: "Ended" }[lease.status];
   const title = property ? placeLabel(property) : "New lease";
   const currency = property ? ` ${property.currency}` : "";
+  // Ending and deleting live in the Manage menu at the top (Hansen, 2026-12-24). Each opens its form just under the
+  // lease's dates; closing the form puts the cursor back on Manage.
+  const canEnd = Boolean(property && !lease.end_date);
+  const [panel, setPanel] = useState<"end" | "delete" | null>(null);
+  const manageId = useId();
+  const close = () => {
+    setPanel(null);
+    requestAnimationFrame(() => document.getElementById(manageId)?.focus());
+  };
   return (
     <Card as="section" aria-label={`Lease: ${title}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl leading-tight [overflow-wrap:anywhere]">{title}</h2>
-        <span className={badgeClass}>{statusLabel}</span>
+        <div className="flex items-center gap-3">
+          <span className={badgeClass}>{statusLabel}</span>
+          <MenuTrigger placement="bottom end">
+            <Button id={manageId} variant="quiet" size="sm" aria-label={`Manage lease: ${title}`}>
+              Manage
+              <Icon name="chevron-down" size={16} />
+            </Button>
+            <Menu onAction={(key) => setPanel(key === "end" ? "end" : "delete")}>
+              {canEnd ? <MenuItem id="end">End the lease</MenuItem> : null}
+              <MenuItem id="delete">Delete lease</MenuItem>
+            </Menu>
+          </MenuTrigger>
+        </div>
       </div>
       <p className="text-muted">
         {leaseDates(lease.start_date, lease.end_date)}. Total rent {money(lease.total_rent_cents)}{currency} a month, due on the 1st.
       </p>
+      {panel === "end" && canEnd ? <EndLease lease={lease} reload={reload} onClose={close} /> : null}
+      {panel === "delete" ? <DeleteLease lease={lease} onDeleted={onDeleted} onKeep={close} /> : null}
       <LeaseFiles lease={lease} reload={reload} />
       <RentOwed lease={lease} reload={reload} />
       {!property ? <AttachProperty lease={lease} properties={properties} reload={reload} /> : null}
       {property ? <Tenants lease={lease} currency={property.currency} reload={reload} /> : null}
-      {property && !lease.end_date ? <EndLease lease={lease} reload={reload} /> : null}
-      <DeleteLease lease={lease} onDeleted={onDeleted} />
     </Card>
   );
 }
@@ -703,7 +728,9 @@ function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Pr
 
 /* ---------- Ending a month-to-month lease ---------- */
 
-function EndLease({ lease, reload }: { lease: Lease; reload: () => Promise<void> }) {
+/** Opened from the Manage menu only (Hansen, 2026-12-24). Shown open on every month-to-month lease, it read as asking
+ *  for an end date again; it's for the day the owner or the tenants give notice. */
+function EndLease({ lease, reload, onClose }: { lease: Lease; reload: () => Promise<void>; onClose: () => void }) {
   const [end, setEnd] = useState("");
   const [note, setNote] = useState<Note>(none);
   const n = useId();
@@ -713,13 +740,19 @@ function EndLease({ lease, reload }: { lease: Lease; reload: () => Promise<void>
     const res = await send(`/api/portal/leases/${lease.id}`, "PATCH", { end_date: end });
     if (!res.ok) return setNote({ message: fieldErrors(res.data).message, kind: "error" });
     setNote(none);
+    onClose();
     await reload();
   };
   return (
-    <Form className="grid gap-3 border-t border-line pt-4" validationBehavior="aria" onSubmit={onSubmit}>
+    <Form className={`${panelClass} grid gap-3`} validationBehavior="aria" onSubmit={onSubmit}>
       <h3 className={subClass}>End this month-to-month lease</h3>
-      <InputField id={`e-end-${n}`} label="Last day of the lease" value={end} onChange={setEnd} inputProps={{ type: "date" }} />
-      <Button variant="quiet" type="submit" className="justify-self-start">Set the end date</Button>
+      <p>Use this when you or your tenants give notice.</p>
+      <InputField id={`e-end-${n}`} label="Last day of the lease" value={end} onChange={setEnd} autoFocus
+        inputProps={{ type: "date" }} />
+      <div className="flex flex-wrap gap-3">
+        <Button variant="quiet" type="submit">Set the end date</Button>
+        <Button variant="quiet" type="button" onPress={onClose}>Cancel</Button>
+      </div>
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
     </Form>
   );
@@ -727,10 +760,9 @@ function EndLease({ lease, reload }: { lease: Lease; reload: () => Promise<void>
 
 /* ---------- Deleting a lease ---------- */
 
-/** Deleting asks once more here on the page, never in a browser pop-up, and says what goes with the lease. */
-function DeleteLease({ lease, onDeleted }: { lease: Lease; onDeleted: () => Promise<void> }) {
-  const [asking, setAsking] = useState(false);
-  const [keptOnce, setKeptOnce] = useState(false); // after "Keep the lease", the cursor goes back to "Delete lease"
+/** Opened from the Manage menu (Hansen, 2026-12-24). Deleting asks once more here on the page, never in a browser
+ *  pop-up, and says what goes with the lease. */
+function DeleteLease({ lease, onDeleted, onKeep }: { lease: Lease; onDeleted: () => Promise<void>; onKeep: () => void }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<Note>(none);
   const joined = lease.tenants.filter((t) => t.status === "active").length;
@@ -744,15 +776,8 @@ function DeleteLease({ lease, onDeleted }: { lease: Lease; onDeleted: () => Prom
     track("portal_lease_deleted");
     await onDeleted();
   };
-  if (!asking) {
-    return (
-      <div className="border-t border-line pt-4">
-        <Button variant="quiet" type="button" autoFocus={keptOnce} onPress={() => setAsking(true)}>Delete lease</Button>
-      </div>
-    );
-  }
   return (
-    <div className="grid gap-3 border-t border-line pt-4" role="group" aria-label="Delete this lease">
+    <div className={`${panelClass} grid gap-3`} role="group" aria-label="Delete this lease">
       <h3 className={subClass}>Delete this lease?</h3>
       <p>
         The lease and {lease.files.length > 1 ? "every version of its PDF" : "its PDF"} are deleted for good. This
@@ -762,7 +787,7 @@ function DeleteLease({ lease, onDeleted }: { lease: Lease; onDeleted: () => Prom
         {pending ? ` ${pending === 1 ? "The invite that hasn't been accepted stops" : `The ${pending} invites that haven't been accepted stop`} working.` : ""}
       </p>
       <div className="flex flex-wrap gap-3">
-        <Button variant="quiet" type="button" autoFocus isDisabled={busy} onPress={() => { setAsking(false); setKeptOnce(true); setNote(none); }}>
+        <Button variant="quiet" type="button" autoFocus isDisabled={busy} onPress={onKeep}>
           Keep the lease
         </Button>
         <Button variant="quiet" type="button" className={busyClass} isDisabled={busy} onPress={() => void remove()}>
