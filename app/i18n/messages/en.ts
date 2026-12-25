@@ -66,9 +66,10 @@ export const en = {
     shareDescription: "No monthly fee. No markups. We get paid only when we save you money.",
     shareImageAlt: "A street of small rentals at night, with the words: Prospect Horizon Properties",
     /** The home page's title (the same as the page's own <title>). The vendor and portal pages are English only, so
-     *  their link previews are in app/lib/seo.ts. */
+     *  their link previews are in app/lib/seo.ts. What people search for comes first, then the name: search results
+     *  show about 60 characters. */
     pages: {
-      "/": { title: "Prospect Horizon Properties" },
+      "/": { title: "Property management with no monthly fee · Prospect Horizon Properties" },
     },
   },
 };

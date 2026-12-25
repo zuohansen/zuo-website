@@ -9,6 +9,7 @@ import { HomeHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { track } from "../lib/analytics";
 import { homeMeta } from "../lib/seo";
+import { homeStructuredData } from "../lib/structured-data";
 import { localeFromPath } from "../i18n/locale";
 import Hero from "../home/Hero";
 import Problems from "../home/Problems";
@@ -20,12 +21,16 @@ import About from "../home/About";
 import Contact from "../home/Contact";
 
 export const meta: Route.MetaFunction = ({ location }) => {
-  const { title, description, canonical } = homeMeta(localeFromPath(location.pathname));
+  const locale = localeFromPath(location.pathname);
+  const { title, description, canonical } = homeMeta(locale);
   return [
     { title },
     { tagName: "link", rel: "canonical", href: canonical },
     { name: "description", content: description },
     { name: "claude:viewport-fit-sides", content: "cover" },
+    // Who we are, what we offer, where, and the FAQ, in the page's language, for search and AI answer engines
+    // (app/lib/structured-data.ts).
+    { "script:ld+json": homeStructuredData(locale) },
   ];
 };
 

@@ -23,9 +23,10 @@ export const SHARE_IMAGES: Record<Locale, string> = {
   es: `${SITE_URL}/og/prospect-horizon-es.png`,
 };
 
-/** The home page's description for search, in each language (its <meta name="description">, set by the route). */
+/** The home page's description for search, in each language (its <meta name="description">, set by the route). Search
+ *  results show about 160 characters, so the English one stays under that. */
 const HOME_DESCRIPTION: Record<Locale, string> = {
-  en: "Property management with no monthly fee. We get paid only when we save you money on a repair. Available in New York City, the Tri-State area, Greater Atlanta and Greater Toronto.",
+  en: "No monthly fee and no repair markups. We get paid only when a repair comes in under its benchmark price. In New York City, the Tri-State area, Atlanta and Toronto.",
   zh: "不收月费的物业管理。只有帮您在维修上省了钱，我们才赚钱。现已覆盖纽约市、纽约三州地区、大亚特兰大地区和大多伦多地区。",
   es: "Administración de propiedades sin cuota mensual. Solo cobramos cuando te ahorramos dinero en una reparación. Disponible en la ciudad de Nueva York, el área triestatal, el área de Atlanta y el área de Toronto.",
 };
