@@ -104,6 +104,7 @@ function PdfPicker({ id, label, file, error, onChoose }: {
 export function OwnerDashboard() {
   const [data, setData] = useState<Overview | null>(null);
   const [loadError, setLoadError] = useState("");
+  const [deleted, setDeleted] = useState(""); // "The lease is deleted.", shown where the card was
   const load = useCallback(async () => {
     const res = await send("/api/portal/owner", "GET");
     if (res.status === 401) return location.replace("/owners");
@@ -117,9 +118,16 @@ export function OwnerDashboard() {
   if (!data) return <StatusMessage kind="working">Loading your leases…</StatusMessage>;
   return (
     <div className="grid gap-7">
-      <AddLease onAdded={load} first={!data.leases.length} />
+      <AddLease onAdded={async () => { setDeleted(""); await load(); }} first={!data.leases.length} />
+      <StatusMessage kind="success">{deleted}</StatusMessage>
       {data.leases.map((lease) => (
-        <LeaseCard key={lease.id} lease={lease} properties={data.properties} reload={load} />
+        <LeaseCard
+          key={lease.id}
+          lease={lease}
+          properties={data.properties}
+          reload={load}
+          onDeleted={async () => { setDeleted("The lease is deleted."); await load(); }}
+        />
       ))}
       {data.properties.length ? <Properties properties={data.properties} reload={load} /> : null}
       <p className="text-muted">
@@ -271,7 +279,9 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
 
 /* ---------- One lease ---------- */
 
-function LeaseCard({ lease, properties, reload }: { lease: Lease; properties: Property[]; reload: () => Promise<void> }) {
+function LeaseCard({ lease, properties, reload, onDeleted }: {
+  lease: Lease; properties: Property[]; reload: () => Promise<void>; onDeleted: () => Promise<void>;
+}) {
   const property = properties.find((p) => p.id === lease.property_id) || null;
   const statusLabel = { draft: "Draft", active: "Active", ended: "Ended" }[lease.status];
   const title = property ? placeLabel(property) : "New lease";
@@ -290,6 +300,7 @@ function LeaseCard({ lease, properties, reload }: { lease: Lease; properties: Pr
       {!property ? <AttachProperty lease={lease} properties={properties} reload={reload} /> : null}
       {property ? <Tenants lease={lease} currency={property.currency} reload={reload} /> : null}
       {property && !lease.end_date ? <EndLease lease={lease} reload={reload} /> : null}
+      <DeleteLease lease={lease} onDeleted={onDeleted} />
     </Card>
   );
 }
@@ -711,6 +722,55 @@ function EndLease({ lease, reload }: { lease: Lease; reload: () => Promise<void>
       <Button variant="quiet" type="submit" className="justify-self-start">Set the end date</Button>
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
     </Form>
+  );
+}
+
+/* ---------- Deleting a lease ---------- */
+
+/** Deleting asks once more here on the page, never in a browser pop-up, and says what goes with the lease. */
+function DeleteLease({ lease, onDeleted }: { lease: Lease; onDeleted: () => Promise<void> }) {
+  const [asking, setAsking] = useState(false);
+  const [keptOnce, setKeptOnce] = useState(false); // after "Keep the lease", the cursor goes back to "Delete lease"
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<Note>(none);
+  const joined = lease.tenants.filter((t) => t.status === "active").length;
+  const pending = lease.tenants.length - joined;
+  const remove = async () => {
+    setBusy(true);
+    setNote({ message: "Deleting…", kind: "working" });
+    const res = await send(`/api/portal/leases/${lease.id}`, "DELETE");
+    setBusy(false);
+    if (!res.ok) return setNote({ message: String(res.data.error || "That didn't work. Please try again."), kind: "error" });
+    track("portal_lease_deleted");
+    await onDeleted();
+  };
+  if (!asking) {
+    return (
+      <div className="border-t border-line pt-4">
+        <Button variant="quiet" type="button" autoFocus={keptOnce} onPress={() => setAsking(true)}>Delete lease</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="grid gap-3 border-t border-line pt-4" role="group" aria-label="Delete this lease">
+      <h3 className={subClass}>Delete this lease?</h3>
+      <p>
+        The lease and {lease.files.length > 1 ? "every version of its PDF" : "its PDF"} are deleted for good. This
+        can't be undone.
+        {joined === 1 ? " The tenant who joined loses access to this lease but keeps their account." : ""}
+        {joined > 1 ? ` The ${joined} tenants who joined lose access to this lease but keep their accounts.` : ""}
+        {pending ? ` ${pending === 1 ? "The invite that hasn't been accepted stops" : `The ${pending} invites that haven't been accepted stop`} working.` : ""}
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <Button variant="quiet" type="button" autoFocus isDisabled={busy} onPress={() => { setAsking(false); setKeptOnce(true); setNote(none); }}>
+          Keep the lease
+        </Button>
+        <Button variant="quiet" type="button" className={busyClass} isDisabled={busy} onPress={() => void remove()}>
+          Yes, delete the lease
+        </Button>
+      </div>
+      <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
+    </div>
   );
 }
 

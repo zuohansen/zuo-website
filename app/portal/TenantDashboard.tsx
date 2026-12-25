@@ -22,6 +22,8 @@ export function TenantDashboard() {
     void (async () => {
       const res = await send("/api/portal/tenant", "GET");
       if (res.status === 401) return location.replace("/tenants");
+      // Signed in, but on no lease any more: the landlord deleted it (Hansen, 2026-12-18).
+      if (res.status === 403) return setError("You're not on a lease right now. Your landlord sends you an invite by email.");
       if (!res.ok) return setError("We couldn't load your lease. Refresh the page to try again.");
       setLeases(res.data.leases as TenantLease[]);
     })();

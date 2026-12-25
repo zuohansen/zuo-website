@@ -66,7 +66,8 @@ export function leaseRoute(request, url, env, ctx) {
   }
   if ((r = m(/^\/api\/portal\/leases\/(\d+)$/))) {
     if (method === "PATCH") return editLease(request, env, Number(r[1]));
-    return reply({ ok: false, error: "Use PATCH." }, 405);
+    if (method === "DELETE") return deleteLease(request, env, Number(r[1]));
+    return reply({ ok: false, error: "Use PATCH or DELETE." }, 405);
   }
   if ((r = m(/^\/api\/portal\/leases\/(\d+)\/file$/))) {
     if (method === "PUT") return replaceLeaseFile(request, env, Number(r[1]));
@@ -415,6 +416,33 @@ async function editLease(request, env, id) {
     "UPDATE leases SET property_id = ?, start_date = ?, end_date = ?, total_rent_cents = ?, joint = ? WHERE id = ? AND owner_id = ?"
   ).bind(propertyId, next.start_date, next.end_date, next.total_rent_cents, joint, id, ownerId).run();
   return reply({ ok: true, lease: { id, property_id: propertyId, status: propertyId ? "active" : "draft", joint: Boolean(joint), ...next } });
+}
+
+// DELETE /api/portal/leases/<id> (Hansen, 2026-12-18): removes the lease for good, with every version of its PDF, its
+// tenants and their invite links. Tenants who joined keep their accounts but lose this lease. The property stays, so a
+// new lease can take its place. What was read from the PDF is erased, but the reading itself is kept until the daily
+// clean-up, so it still counts toward the hourly limit on readings (each one is a paid call). The lease's invites do
+// stop counting toward the hourly invite limit; that's accepted, since only owners Hansen adds can sign in as owners.
+async function deleteLease(request, env, id) {
+  const { stop, ownerId } = await owner(request, env, true);
+  if (stop) return stop;
+  const lease = await env.DB.prepare("SELECT id FROM leases WHERE id = ? AND owner_id = ?").bind(id, ownerId).first();
+  if (!lease) return notFound();
+  const keys = (await env.DB.prepare("SELECT r2_key FROM lease_files WHERE lease_id = ?").bind(id).all()).results
+    .map((f) => f.r2_key);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM tenant_invites WHERE tenant_id IN (SELECT id FROM tenants WHERE lease_id = ?)").bind(id),
+    env.DB.prepare("DELETE FROM tenants WHERE lease_id = ?").bind(id),
+    env.DB.prepare("UPDATE lease_reads SET lease_id = NULL, found_json = NULL WHERE lease_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM lease_files WHERE lease_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM leases WHERE id = ? AND owner_id = ?").bind(id, ownerId),
+  ]);
+  try {
+    if (keys.length) await env.LEASES.delete(keys);
+  } catch {
+    console.log("lease delete: a stored PDF couldn't be removed"); // never the key or file name (L10)
+  }
+  return reply({ ok: true });
 }
 
 // GET /api/portal/leases/<id>/file?v=<version>: the lease PDF, for its owner and its own tenants only. Everyone else,
