@@ -1,13 +1,15 @@
 // The signed-in owner's home on /owners (milestone 2, board card #9). The lease comes first (Hansen, 2026-12-14): the
 // owner adds the signed lease as a PDF with its dates and total rent, attaches its property (one of theirs, or a new
-// one), then invites the tenants, each with their own monthly share. The server (worker/leases.js) checks
-// everything again; nothing here is trusted. Choosing the PDF also has Claude read it (Hansen, 2026-12-18): what it
-// finds fills the empty fields here, then the property and the tenants' names, for the owner to check.
+// one), then invites the tenants, each with their own monthly share. Since 2026-12-24 (card #27) adding a lease is three
+// steps with a progress bar, a screen each, and the page lists the leases with their less used forms closed. The server
+// (worker/leases.js) checks everything again; nothing here is trusted. Choosing the PDF also has Claude read it
+// (Hansen, 2026-12-18): what it finds fills the empty fields, then the property and the tenants' names, to check.
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type Dispatch, type FormEvent, type ReactNode, type RefObject, type SetStateAction } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { FileTrigger, Form, Link as AriaLink, isFileDropItem, type DropItem } from "react-aria-components";
 import { Button } from "../components/Button";
-import { Card } from "../components/Card";
+import { Card, cardTitleClass } from "../components/Card";
 import { FieldRow, InputField, SelectField } from "../components/fields";
 import { Button as KitButton } from "../components/kit/Button";
 import { Checkbox } from "../components/kit/Checkbox";
@@ -45,6 +47,13 @@ type Lease = {
   joint: boolean; found: Found | null;
 };
 type Overview = { properties: Property[]; leases: Lease[] };
+/** Adding a lease, one step at a time (Hansen, 2026-12-24): 1 the lease, 2 its property, 3 its tenants. */
+type Step = 1 | 2 | 3;
+/** Where the steps are. Kept in the browser's history, so its Back button goes back a step; depth counts the steps'
+ *  entries, so leaving goes back past all of them at once. */
+type Flow = { step: Step; leaseId: number | null; depth: number };
+const STEP_NAMES = ["Lease", "Property", "Tenants"] as const;
+const STEP_SLUGS = ["lease", "property", "tenants"] as const;
 type Note = { message: string; kind: StatusKind };
 const none: Note = { message: "", kind: "working" };
 
@@ -108,59 +117,229 @@ function PdfPicker({ id, label, file, error, onChoose }: {
 export function OwnerDashboard() {
   const [data, setData] = useState<Overview | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [deleted, setDeleted] = useState(""); // "The lease is deleted.", shown where the card was
+  // The line above the leases: "The lease is deleted.", or the invites the steps just sent.
+  const [note, setNote] = useState<Note>(none);
+  const here = useLocation();
+  const navigate = useNavigate();
+  const flow = (here.state as { flow?: Flow } | null)?.flow ?? null;
+  const addId = useId();
   const load = useCallback(async () => {
     const res = await send("/api/portal/owner", "GET");
-    if (res.status === 401) return location.replace("/owners");
+    if (res.status === 401) return window.location.replace("/owners");
     if (!res.ok) return setLoadError("We couldn't load your leases. Refresh the page to try again.");
     setLoadError("");
     setData(res.data as unknown as Overview);
   }, []);
   useEffect(() => { void load(); }, [load]);
 
+  // Each step is its own entry in the browser's history, so the browser's Back button goes back one step too.
+  const show = (next: Flow, replace = false) =>
+    navigate(`?step=${STEP_SLUGS[next.step - 1]}`, { replace, state: { flow: next } });
+  const start = (step: Step, leaseId: number | null) => {
+    setNote(none);
+    show({ step, leaseId, depth: 1 });
+  };
+  const forward = (leaseId: number) => {
+    if (!flow) return;
+    // Step 1's entry was made before its lease existed. Note the lease in it, so Back, or a reload there, changes
+    // that lease instead of adding another. (The router reads each entry's state afresh when the browser goes back.)
+    if (flow.leaseId !== leaseId) {
+      const entry = window.history.state ?? {};
+      window.history.replaceState({ ...entry, usr: { ...entry.usr, flow: { ...flow, leaseId } } }, "");
+    }
+    show({ step: (flow.step + 1) as Step, leaseId, depth: flow.depth + 1 });
+  };
+  const back = () => {
+    if (!flow || flow.step === 1) return;
+    if (flow.depth > 1) navigate(-1);
+    // Opened part-way ("Continue setup"), the step before has no history entry: step back in place.
+    else show({ step: (flow.step - 1) as Step, leaseId: flow.leaseId, depth: 1 }, true);
+  };
+  const leave = (done: Note = none) => {
+    setNote(done);
+    if (flow && flow.depth > 0) navigate(-flow.depth);
+  };
+  // The page places itself after Back and Forward: the browser would put it where it was on that entry, often at the
+  // bottom of a step, by Continue.
+  useEffect(() => {
+    const before = history.scrollRestoration;
+    history.scrollRestoration = "manual";
+    return () => { history.scrollRestoration = before; };
+  }, []);
+  // Back on the list after the steps: the top of the page, with the cursor on "Add a lease".
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (flow) {
+      wasOpen.current = true;
+      return;
+    }
+    if (!wasOpen.current) return;
+    wasOpen.current = false;
+    window.scrollTo({ top: 0 });
+    requestAnimationFrame(() => document.getElementById(addId)?.focus({ preventScroll: true }));
+  }, [flow, addId]);
+
   if (loadError) return <StatusMessage kind="error">{loadError}</StatusMessage>;
   if (!data) return <StatusMessage kind="working">Loading your leases…</StatusMessage>;
+  const questions = (
+    <p className="text-muted">
+      Questions? Text or call <AriaLink href="sms:+14704704669" className={phoneLinkClass}>(470) 470-4669</AriaLink>.
+    </p>
+  );
+  const flowLease = flow?.leaseId ? data.leases.find((l) => l.id === flow.leaseId) ?? null : null;
+  if (flow && (flow.step === 1 || flowLease)) {
+    return (
+      <div className="grid gap-7">
+        <AddLeaseSteps flow={flow} lease={flowLease} properties={data.properties} reload={load}
+          onNext={forward} onBack={back} onLeave={leave} />
+        {questions}
+      </div>
+    );
+  }
+  const add = (className = "") => (
+    <Button id={addId} variant="lamp" type="button" className={className} onPress={() => start(1, null)}>
+      Add a lease
+    </Button>
+  );
   return (
     <div className="grid gap-7">
-      <AddLease onAdded={async () => { setDeleted(""); await load(); }} first={!data.leases.length} />
-      <StatusMessage kind="success">{deleted}</StatusMessage>
+      <div className="grid gap-3">
+        {data.leases.length ? <div>{add()}</div> : (
+          <Card kind="empty" title="Add your first lease">
+            <p>Start with the signed lease. Then attach its property and invite your tenants.</p>
+            {add("justify-self-start")}
+          </Card>
+        )}
+        <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
+      </div>
       {data.leases.map((lease) => (
         <LeaseCard
           key={lease.id}
           lease={lease}
           properties={data.properties}
           reload={load}
-          onDeleted={async () => { setDeleted("The lease is deleted."); await load(); }}
+          onSetup={(step) => start(step, lease.id)}
+          onDeleted={async () => { setNote({ message: "The lease is deleted.", kind: "success" }); await load(); }}
         />
       ))}
       {data.properties.length ? <Properties properties={data.properties} reload={load} /> : null}
-      <p className="text-muted">
-        Questions? Text or call <AriaLink href="sms:+14704704669" className={phoneLinkClass}>(470) 470-4669</AriaLink>.
-      </p>
+      {questions}
     </div>
   );
 }
 
 /** How the tenants owe the rent (Hansen, 2026-12-18): every tenant owes the whole rent, or each only their share. */
+const RENT_OWED = {
+  joint: "Every tenant owes the whole rent (joint tenancy)",
+  shares: "Each tenant owes only their share",
+} as const;
+
 function RentOwedChoice({ joint, onChange }: { joint: boolean; onChange: (joint: boolean) => void }) {
   return (
     <RadioGroup label="How do the tenants owe the rent?" value={joint ? "joint" : "shares"} onChange={(v) => onChange(v === "joint")}>
-      <Radio value="joint">Every tenant owes the whole rent (joint tenancy)</Radio>
-      <Radio value="shares">Each tenant owes only their share</Radio>
+      <Radio value="joint">{RENT_OWED.joint}</Radio>
+      <Radio value="shares">{RENT_OWED.shares}</Radio>
     </RadioGroup>
   );
 }
 
-/* ---------- Add a lease ---------- */
+/* ---------- Adding a lease, in steps ---------- */
 
-function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boolean }) {
+/** Adding a lease, one step at a time (Hansen, 2026-12-24): a screen per step, a progress bar, Back and Continue.
+ *  Step 1 saves the lease, so leaving after it keeps a draft, which "Continue setup" on its card reopens. */
+function AddLeaseSteps({ flow, lease, properties, reload, onNext, onBack, onLeave }: {
+  flow: Flow; lease: Lease | null; properties: Property[]; reload: () => Promise<void>;
+  onNext: (leaseId: number) => void; onBack: () => void; onLeave: (done?: Note) => void;
+}) {
+  const titleId = useId();
+  const cardRef = useRef<HTMLElement>(null);
+  const stepRef = useRef<HTMLHeadingElement>(null);
+  // Each step starts at the top of the card, with the cursor on the step's name, so screen readers say which it is.
+  useEffect(() => {
+    cardRef.current?.scrollIntoView({ block: "start" });
+    stepRef.current?.focus({ preventScroll: true });
+  }, [flow.step]);
+  return (
+    <Card as="section" ref={cardRef} aria-labelledby={titleId} className="scroll-mt-24">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id={titleId} className={cardTitleClass}>Add a lease</h2>
+        <Button variant="quiet" size="sm" type="button" onPress={() => onLeave()}>
+          {lease ? "Finish later" : "Cancel"}
+        </Button>
+      </div>
+      <StepProgress step={flow.step} headingRef={stepRef} />
+      {flow.step === 1 ? <LeaseStep lease={lease} reload={reload} onSaved={onNext} /> : null}
+      {flow.step === 2 && lease ? (
+        <PropertyStep lease={lease} properties={properties} reload={reload} onBack={onBack} onDone={() => onNext(lease.id)} />
+      ) : null}
+      {flow.step === 3 && lease ? (
+        <InviteForm lease={lease} reload={reload} pending={notInvited(lease)}
+          onSent={(message) => onLeave({ message, kind: "success" })}
+          steps={{ onBack, onSkip: () => onLeave() }} />
+      ) : null}
+    </Card>
+  );
+}
+
+// The bar fills to the middle of the current step, so it is never full while a step is still to do.
+const BAR_WIDTH = ["w-1/6", "w-1/2", "w-5/6"] as const;
+
+/** "Step 2 of 3: Property", a bar filled to that step (the kit ProgressBar's colours), and the three steps by name.
+ *  In a lease card (`compact`) it shows the words and the bar only. */
+function StepProgress({ step, headingRef, compact = false }: {
+  step: Step; headingRef?: RefObject<HTMLHeadingElement | null>; compact?: boolean;
+}) {
+  return (
+    <div className="grid gap-2">
+      <h3 ref={headingRef} tabIndex={headingRef ? -1 : undefined} className={`${subClass} outline-none`}>
+        Step {step} of 3: {STEP_NAMES[step - 1]}
+      </h3>
+      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-line">
+        <div className={`h-full rounded-full bg-lamp ${BAR_WIDTH[step - 1]}`} />
+      </div>
+      {compact ? null : (
+        <ol className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
+          {STEP_NAMES.map((name, i) => (
+            <li key={name} aria-current={i + 1 === step ? "step" : undefined}
+              className={`flex items-center gap-1.5 ${i + 1 === step ? "font-semibold text-ink" : "text-muted"}`}>
+              {i + 1 < step ? <Icon name="check" size={16} /> : (
+                <span aria-hidden="true" className={`size-2.5 rounded-full ${i + 1 === step ? "bg-lamp" : "border border-muted"}`} />
+              )}
+              {name}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  );
+}
+
+/** The foot of each step: Back on the left; on the right, the step's main button, with `extra` before it. */
+function StepButtons({ onBack, busy, label = "Continue", extra }: {
+  onBack?: () => void; busy: boolean; label?: string; extra?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+      {onBack ? <Button variant="quiet" type="button" isDisabled={busy} onPress={onBack}>Back</Button> : <span />}
+      <div className="flex flex-wrap gap-3">
+        {extra}
+        <Button variant="lamp" type="submit" className={busyClass} isDisabled={busy}>{label}</Button>
+      </div>
+    </div>
+  );
+}
+
+/** Step 1: the signed lease, its dates and its total rent. Back from step 2 shows the saved lease, to change. */
+function LeaseStep({ lease, reload, onSaved }: {
+  lease: Lease | null; reload: () => Promise<void>; onSaved: (leaseId: number) => void;
+}) {
   const [file, setFile] = useState<File | null>(null);
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
-  const [monthToMonth, setMonthToMonth] = useState(false);
-  const [rent, setRent] = useState("");
-  const [joint, setJoint] = useState(true);
-  const jointChosen = useRef(false); // the owner picked one: a reading doesn't change it
+  const [start, setStart] = useState(lease?.start_date ?? "");
+  const [end, setEnd] = useState(lease?.end_date ?? "");
+  const [monthToMonth, setMonthToMonth] = useState(Boolean(lease && !lease.end_date));
+  const [rent, setRent] = useState(lease ? (lease.total_rent_cents / 100).toFixed(2) : "");
+  const [joint, setJoint] = useState(lease ? lease.joint : true);
+  const jointChosen = useRef(Boolean(lease)); // the owner picked one: a reading doesn't change it
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
@@ -201,12 +380,12 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
     track("portal_lease_read", { filled: filled.length, address: Boolean(found.address), tenants: found.tenants.length });
     const due = found.rent_due_day && found.rent_due_day !== 1
       ? ` The lease says rent is due on the ${ordinal(found.rent_due_day)}. The portal collects rent on the 1st.` : "";
-    const later = found.address || found.tenants.length ? " After you add it, we'll fill in its property and tenants too." : "";
+    const later = found.address || found.tenants.length ? " In the next steps, we'll fill in its property and tenants too." : "";
     const noEnd = Boolean(found.start_date && !found.end_date && !found.month_to_month && !now.end && !now.monthToMonth);
     const ends = noEnd ? " The lease doesn't say when it ends. Enter the end date, or choose month to month." : "";
     const kind = noEnd ? "preview" : "success";
     if (filled.length) {
-      return setReadNote({ message: `We filled in what we found in the lease. Check each detail before you add it.${ends}${later}${due}`, kind });
+      return setReadNote({ message: `We filled in what we found in the lease. Check each detail before you continue.${ends}${later}${due}`, kind });
     }
     if (found.start_date || found.end_date || found.month_to_month || found.total_rent || later) {
       return setReadNote({ message: `We read the lease.${ends}${later}${due}`, kind });
@@ -217,8 +396,10 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const local: Record<string, string> = {};
-    const bad = pdfProblem(file);
-    if (bad) local.file = bad;
+    if (!lease) {
+      const bad = pdfProblem(file);
+      if (bad) local.file = bad;
+    }
     if (!start) local.start_date = "Enter the date the lease starts.";
     if (!monthToMonth && !end) local.end_date = "Enter the end date, or choose month to month.";
     if (!rent.trim()) local.total_rent = "Enter the total monthly rent, like 2450 or 2450.00.";
@@ -231,6 +412,22 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
       return setNote({ message: "Fix the details marked in red above.", kind: "error" });
     }
     setBusy(true);
+    if (lease) {
+      // Back from step 2: save what changed on the lease already added.
+      setNote({ message: "Saving…", kind: "working" });
+      const res = await send(`/api/portal/leases/${lease.id}`, "PATCH", {
+        start_date: start, end_date: monthToMonth ? "" : end, total_rent: rent.trim(), joint,
+      });
+      setBusy(false);
+      if (!res.ok) {
+        const { message, fields } = fieldErrors(res.data);
+        setErrors(fields);
+        return setNote({ message, kind: "error" });
+      }
+      setNote(none);
+      await reload();
+      return onSaved(lease.id);
+    }
     setNote({ message: "Uploading the lease…", kind: "working" });
     const res = await putPdf("/api/portal/leases", file as File, {
       "X-Lease-Start": start,
@@ -247,44 +444,43 @@ function AddLease({ onAdded, first }: { onAdded: () => Promise<void>; first: boo
     }
     track("portal_lease_added");
     chosen.current = null;
-    setFile(null); setStart(""); setEnd(""); setRent(""); setMonthToMonth(false); setReadFor(null); setReadNote(none);
-    setJoint(true); jointChosen.current = false;
-    setNote({ message: "Lease added. Next, attach its property below.", kind: "success" });
-    await onAdded();
+    setNote(none);
+    await reload();
+    onSaved(Number((res.data.lease as { id: number }).id));
   };
 
   return (
-    <Card title={first ? "Add your first lease" : "Add a lease"}>
-      <p>Start with the signed lease. Then attach its property and invite your tenants.</p>
-      <Form className={portalFormClass} validationBehavior="aria" onSubmit={onSubmit}>
-        <PdfPicker id="l-file" label="Signed lease (PDF, up to 20 MB)" file={file} error={errors.file || ""} onChoose={choose} />
-        <StatusMessage kind={readNote.kind} compact>{readNote.message}</StatusMessage>
-        <FieldRow cols={2}>
-          <InputField id="l-start" label="Start date" value={start} onChange={setStart} error={errors.start_date}
-            isRequired inputProps={{ type: "date" }} />
-          <InputField id="l-end" label="End date" value={monthToMonth ? "" : end} onChange={setEnd}
-            error={errors.end_date} isDisabled={monthToMonth} inputProps={{ type: "date" }} />
-        </FieldRow>
-        <Checkbox isSelected={monthToMonth} onChange={(on) => { setMonthToMonth(on); setErrors((e) => ({ ...e, end_date: "" })); }}>
-          Month to month (no end date)
-        </Checkbox>
-        <InputField id="l-rent" label="Total monthly rent" labelNote="(all tenants together)" value={rent} onChange={setRent}
-          error={errors.total_rent} isRequired inputProps={{ inputMode: "decimal" }}
-          hint="Rent is due on the 1st of each month." />
-        <RentOwedChoice joint={joint} onChange={(j) => { jointChosen.current = true; setJoint(j); }} />
-        <Button variant="lamp" type="submit" className={`justify-self-start ${busyClass}`} isDisabled={busy}>
-          Add lease
-        </Button>
-      </Form>
+    <Form className={portalFormClass} validationBehavior="aria" onSubmit={onSubmit}>
+      {lease ? <LeaseFiles lease={lease} reload={reload} top /> : (
+        <>
+          <PdfPicker id="l-file" label="Signed lease (PDF, up to 20 MB)" file={file} error={errors.file || ""} onChoose={choose} />
+          <StatusMessage kind={readNote.kind} compact>{readNote.message}</StatusMessage>
+        </>
+      )}
+      <FieldRow cols={2}>
+        <InputField id="l-start" label="Start date" value={start} onChange={setStart} error={errors.start_date}
+          isRequired inputProps={{ type: "date" }} />
+        <InputField id="l-end" label="End date" value={monthToMonth ? "" : end} onChange={setEnd}
+          error={errors.end_date} isDisabled={monthToMonth} inputProps={{ type: "date" }} />
+      </FieldRow>
+      <Checkbox isSelected={monthToMonth} onChange={(on) => { setMonthToMonth(on); setErrors((e) => ({ ...e, end_date: "" })); }}>
+        Month to month (no end date)
+      </Checkbox>
+      <InputField id="l-rent" label="Total monthly rent" labelNote="(all tenants together)" value={rent} onChange={setRent}
+        error={errors.total_rent} isRequired inputProps={{ inputMode: "decimal" }}
+        hint="Rent is due on the 1st of each month." />
+      <RentOwedChoice joint={joint} onChange={(j) => { jointChosen.current = true; setJoint(j); }} />
+      <StepButtons busy={busy} />
       <StatusMessage kind={note.kind}>{note.message}</StatusMessage>
-    </Card>
+    </Form>
   );
 }
 
 /* ---------- One lease ---------- */
 
-function LeaseCard({ lease, properties, reload, onDeleted }: {
+function LeaseCard({ lease, properties, reload, onDeleted, onSetup }: {
   lease: Lease; properties: Property[]; reload: () => Promise<void>; onDeleted: () => Promise<void>;
+  onSetup: (step: Step) => void;
 }) {
   const property = properties.find((p) => p.id === lease.property_id) || null;
   const statusLabel = { draft: "Draft", active: "Active", ended: "Ended" }[lease.status];
@@ -299,6 +495,8 @@ function LeaseCard({ lease, properties, reload, onDeleted }: {
     setPanel(null);
     requestAnimationFrame(() => document.getElementById(manageId)?.focus());
   };
+  // A lease left part-way through the steps (no property yet, or no tenants yet) picks them up where they stopped.
+  const setupStep: Step | null = lease.status === "ended" ? null : !property ? 2 : !lease.tenants.length ? 3 : null;
   return (
     <Card as="section" aria-label={`Lease: ${title}`}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -322,16 +520,30 @@ function LeaseCard({ lease, properties, reload, onDeleted }: {
       </p>
       {panel === "end" && canEnd ? <EndLease lease={lease} reload={reload} onClose={close} /> : null}
       {panel === "delete" ? <DeleteLease lease={lease} onDeleted={onDeleted} onKeep={close} /> : null}
+      {setupStep ? (
+        <div className={`${panelClass} grid gap-3`}>
+          <StepProgress step={setupStep} compact />
+          <Button variant="lamp" type="button" className="justify-self-start" onPress={() => onSetup(setupStep)}>
+            Continue setup
+          </Button>
+        </div>
+      ) : null}
       <LeaseFiles lease={lease} reload={reload} />
       <RentOwed lease={lease} reload={reload} />
-      {!property ? <AttachProperty lease={lease} properties={properties} reload={reload} /> : null}
-      {property ? <Tenants lease={lease} currency={property.currency} reload={reload} /> : null}
+      {property && lease.tenants.length ? <Tenants lease={lease} currency={property.currency} reload={reload} /> : null}
     </Card>
   );
 }
 
+/** How the tenants owe the rent, as one line with "Change", which opens the two choices (each saves at once). */
 function RentOwed({ lease, reload }: { lease: Lease; reload: () => Promise<void> }) {
+  const [open, setOpen] = useState(false);
   const [note, setNote] = useState<Note>(none);
+  const box = useRef<HTMLDivElement>(null);
+  const changeId = useId();
+  useEffect(() => {
+    if (open) box.current?.querySelector<HTMLInputElement>("input[type=radio]:checked")?.focus();
+  }, [open]);
   const change = async (joint: boolean) => {
     setNote({ message: "Saving…", kind: "working" });
     const res = await send(`/api/portal/leases/${lease.id}`, "PATCH", { joint });
@@ -339,15 +551,34 @@ function RentOwed({ lease, reload }: { lease: Lease; reload: () => Promise<void>
     setNote({ message: "Saved.", kind: "success" });
     await reload();
   };
+  const done = () => {
+    setOpen(false);
+    setNote(none);
+    requestAnimationFrame(() => document.getElementById(changeId)?.focus());
+  };
   return (
-    <div className="grid gap-2 border-t border-line pt-4">
-      <RentOwedChoice joint={lease.joint} onChange={(j) => void change(j)} />
+    <div ref={box} className="grid gap-2 border-t border-line pt-4">
+      {open ? (
+        <>
+          <RentOwedChoice joint={lease.joint} onChange={(j) => void change(j)} />
+          <Button variant="quiet" size="sm" type="button" className="justify-self-start" onPress={done}>Done</Button>
+        </>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="grid gap-1">
+            <span className="text-sm font-semibold">How do the tenants owe the rent?</span>
+            <span>{lease.joint ? RENT_OWED.joint : RENT_OWED.shares}</span>
+          </div>
+          <Button id={changeId} variant="quiet" size="sm" type="button" onPress={() => setOpen(true)}>Change</Button>
+        </div>
+      )}
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
     </div>
   );
 }
 
-function LeaseFiles({ lease, reload }: { lease: Lease; reload: () => Promise<void> }) {
+/** The lease PDF and its earlier versions. `top`: first in its box, so no line above it. */
+function LeaseFiles({ lease, reload, top = false }: { lease: Lease; reload: () => Promise<void>; top?: boolean }) {
   const [note, setNote] = useState<Note>(none);
   const [current, ...earlier] = lease.files;
   const replace = async (file: File | null) => {
@@ -361,7 +592,7 @@ function LeaseFiles({ lease, reload }: { lease: Lease; reload: () => Promise<voi
     await reload();
   };
   return (
-    <div className="grid gap-2 border-t border-line pt-4">
+    <div className={`grid gap-2 ${top ? "" : "border-t border-line pt-4"}`}>
       <h3 className={subClass}>Lease PDF</h3>
       {current ? (
         <p className="[overflow-wrap:anywhere]">
@@ -408,90 +639,101 @@ function matchProperty(a: FoundAddress, properties: Property[]): Property | "sev
   return building.length === 1 && !unit ? building[0] : "several";
 }
 
-function AttachProperty({ lease, properties, reload }: { lease: Lease; properties: Property[]; reload: () => Promise<void> }) {
-  const address = lease.found?.address || null;
-  const [match] = useState(() => (address ? matchProperty(address, properties) : null));
-  const [choice, setChoice] = useState<string | null>(match && match !== "several" ? String(match.id) : null);
-  const [adding, setAdding] = useState(!properties.length || Boolean(address && !match));
-  const [note, setNote] = useState<Note>(none);
-  const [busy, setBusy] = useState(false);
-  const n = useId();
+const NEW_PROPERTY = "new";
 
-  const attach = async (propertyId: number) => {
-    setBusy(true);
-    setNote({ message: "Attaching the property…", kind: "working" });
-    const res = await send(`/api/portal/leases/${lease.id}`, "PATCH", { property_id: propertyId });
-    setBusy(false);
-    if (!res.ok) return setNote({ message: String(res.data.error || "That didn't work. Please try again."), kind: "error" });
-    setNote(none);
-    await reload();
-  };
-
-  return (
-    <div className="grid gap-3 border-t border-line pt-4">
-      <h3 className={subClass}>Attach the property</h3>
-      <p>Which property is this lease for?</p>
-      {!adding && match && match !== "several" && choice === String(match.id) ? (
-        <StatusMessage kind="success" compact>The lease names this property, so we chose it.</StatusMessage>
-      ) : null}
-      {!adding && match === "several" && address?.street ? (
-        <StatusMessage kind="preview" compact>{`The lease is for ${placeLabel({ unit_label: address.unit_label || "", street: address.street, city: address.city || "" })}.`}</StatusMessage>
-      ) : null}
-      {properties.length && !adding ? (
-        <Form className="grid gap-3" validationBehavior="aria"
-          onSubmit={(e) => { e.preventDefault(); if (choice) void attach(Number(choice)); else setNote({ message: "Choose a property.", kind: "error" }); }}>
-          <SelectField id={`a-prop-${n}`} label="Your property" placeholder="Choose" value={choice} onChange={setChoice}
-            options={properties.map((p) => ({ id: String(p.id), label: placeLabel(p) }))} />
-          <div className="flex flex-wrap gap-3">
-            <Button variant="lamp" type="submit" className={busyClass} isDisabled={busy}>Attach</Button>
-            <Button variant="quiet" type="button" onPress={() => setAdding(true)}>Add a new property</Button>
-          </div>
-        </Form>
-      ) : (
-        <PropertyForm submitLabel="Add and attach" busyText="Adding the property…" initial={address}
-          onSaved={async (p) => { track("portal_property_added"); await attach(p.id); }}
-          onCancel={properties.length ? () => setAdding(false) : undefined} />
-      )}
-      <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
-    </div>
-  );
-}
-
-function PropertyForm({ onSaved, onCancel, submitLabel, busyText, initial }: {
-  onSaved: (p: Property) => Promise<void>; onCancel?: () => void; submitLabel: string; busyText: string;
-  initial?: FoundAddress | null;
+/** Step 2: which property the lease is for, one of the owner's or a new one. The property the lease names is chosen
+ *  for the owner, or its address filled in, to check. Continue adds a new property, then attaches it. */
+function PropertyStep({ lease, properties, reload, onBack, onDone }: {
+  lease: Lease; properties: Property[]; reload: () => Promise<void>; onBack: () => void; onDone: () => void;
 }) {
-  const [f, setF] = useState({
-    unit_label: initial?.unit_label || "", street: initial?.street || "", city: initial?.city || "",
-    country: (initial?.country || "CA") as string, region: initial?.region || "", postal_code: initial?.postal_code || "",
-  });
+  const address = lease.property_id ? null : lease.found?.address || null;
+  const [match] = useState(() => (address ? matchProperty(address, properties) : null));
+  const [choice, setChoice] = useState<string | null>(() =>
+    lease.property_id ? String(lease.property_id)
+    : !properties.length || (address && !match) ? NEW_PROPERTY
+    : match && match !== "several" ? String(match.id) : null);
+  const [fields, setFields] = useState<PropertyDraft>(() => blankProperty(address));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
-  const n = useId();
-  const set = (k: keyof typeof f) => (v: string | null) => setF((old) => ({ ...old, [k]: v ?? "" }));
-  const country = f.country === "US" ? "US" : "CA";
+  const adding = choice === NEW_PROPERTY;
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!choice) return setNote({ message: "Choose a property.", kind: "error" });
+    if (!adding && Number(choice) === lease.property_id) return onDone(); // unchanged, after Back from step 3
     setBusy(true);
-    setNote({ message: busyText, kind: "working" });
-    const res = await send("/api/portal/properties", "POST", f);
+    let propertyId = Number(choice);
+    if (adding) {
+      setNote({ message: "Adding the property…", kind: "working" });
+      const res = await send("/api/portal/properties", "POST", fields);
+      if (!res.ok) {
+        setBusy(false);
+        const { message, fields: wrong } = fieldErrors(res.data);
+        setErrors(wrong);
+        return setNote({ message, kind: "error" });
+      }
+      track("portal_property_added");
+      setErrors({});
+      propertyId = (res.data.property as Property).id;
+    }
+    setNote({ message: "Attaching the property…", kind: "working" });
+    const res = await send(`/api/portal/leases/${lease.id}`, "PATCH", { property_id: propertyId });
     setBusy(false);
     if (!res.ok) {
-      const { message, fields } = fieldErrors(res.data);
-      setErrors(fields);
-      return setNote({ message, kind: "error" });
+      // A property just added stays added: choose it, so trying again attaches it instead of adding it twice.
+      if (adding) {
+        await reload();
+        setChoice(String(propertyId));
+      }
+      return setNote({ message: String(res.data.error || "That didn't work. Please try again."), kind: "error" });
     }
-    setErrors({});
     setNote(none);
-    await onSaved(res.data.property as Property);
+    await reload();
+    onDone();
   };
 
   return (
     <Form className={portalFormClass} validationBehavior="aria" onSubmit={onSubmit}>
-      {initial ? (
-        <StatusMessage kind="success" compact>We filled in the address from the lease. Check it before you add it.</StatusMessage>
+      {match && match !== "several" && choice === String(match.id) ? (
+        <StatusMessage kind="success" compact>The lease names this property, so we chose it.</StatusMessage>
+      ) : null}
+      {match === "several" && address?.street ? (
+        <StatusMessage kind="preview" compact>{`The lease is for ${placeLabel({ unit_label: address.unit_label || "", street: address.street, city: address.city || "" })}.`}</StatusMessage>
+      ) : null}
+      {properties.length ? (
+        <RadioGroup label="Which property is this lease for?" value={choice}
+          onChange={(v) => { setChoice(v); setNote(none); }}>
+          {properties.map((p) => <Radio key={p.id} value={String(p.id)}>{placeLabel(p)}</Radio>)}
+          <Radio value={NEW_PROPERTY}>A new property</Radio>
+        </RadioGroup>
+      ) : (
+        <p>Which property is this lease for?</p>
+      )}
+      {adding ? <PropertyFields f={fields} setF={setFields} errors={errors} fromLease={Boolean(address)} /> : null}
+      <StepButtons onBack={onBack} busy={busy} />
+      <StatusMessage kind={note.kind}>{note.message}</StatusMessage>
+    </Form>
+  );
+}
+
+type PropertyDraft = { unit_label: string; street: string; city: string; country: string; region: string; postal_code: string };
+const blankProperty = (a: FoundAddress | null): PropertyDraft => ({
+  unit_label: a?.unit_label || "", street: a?.street || "", city: a?.city || "",
+  country: a?.country || "CA", region: a?.region || "", postal_code: a?.postal_code || "",
+});
+
+/** A new property's address. Its country sets the rent's currency. */
+function PropertyFields({ f, setF, errors, fromLease }: {
+  f: PropertyDraft; setF: Dispatch<SetStateAction<PropertyDraft>>; errors: Record<string, string>; fromLease: boolean;
+}) {
+  const n = useId();
+  const set = (k: keyof PropertyDraft) => (v: string | null) => setF((old) => ({ ...old, [k]: v ?? "" }));
+  const country = f.country === "US" ? "US" : "CA";
+  return (
+    <div className="grid gap-4">
+      {fromLease ? (
+        <StatusMessage kind="success" compact>We filled in the address from the lease. Check it before you continue.</StatusMessage>
       ) : null}
       <FieldRow cols={2}>
         <SelectField id={`p-country-${n}`} label="Country" value={f.country} options={COUNTRIES} error={errors.country}
@@ -511,12 +753,7 @@ function PropertyForm({ onSaved, onCancel, submitLabel, busyText, initial }: {
       <p className="text-sm text-muted">
         {country === "CA" ? "Rent is in Canadian dollars (CAD)." : "Rent is in U.S. dollars (USD)."}
       </p>
-      <div className="flex flex-wrap gap-3">
-        <Button variant="lamp" type="submit" className={busyClass} isDisabled={busy}>{submitLabel}</Button>
-        {onCancel ? <Button variant="quiet" type="button" onPress={onCancel}>Back to your properties</Button> : null}
-      </div>
-      <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
-    </Form>
+    </div>
   );
 }
 
@@ -527,12 +764,19 @@ const expires = (iso: string | null) =>
 
 function Tenants({ lease, currency, reload }: { lease: Lease; currency: string; reload: () => Promise<void> }) {
   const [note, setNote] = useState<Note>(none);
+  // The invite form stays closed until "Invite tenants" (Hansen, 2026-12-24: less to scroll past).
+  const [inviting, setInviting] = useState(false);
+  const inviteId = useId();
   const act = async (t: Tenant, action: "resend" | "cancel") => {
     setNote({ message: action === "resend" ? "Sending a new invite…" : "Cancelling the invite…", kind: "working" });
     const res = await send(`/api/portal/tenants/${t.id}/${action}`, "POST");
     if (!res.ok) return setNote({ message: String(res.data.error || "That didn't work. Please try again."), kind: "error" });
     setNote({ message: action === "resend" ? `We sent ${t.first_name} a new invite.` : `${t.first_name}'s invite is cancelled.`, kind: "success" });
     await reload();
+  };
+  const closeInvite = () => {
+    setInviting(false);
+    requestAnimationFrame(() => document.getElementById(inviteId)?.focus());
   };
   const statusText = (t: Tenant) =>
     t.status === "active" ? "Joined" : t.status === "expired" ? "Invite expired" : `Invited, link works until ${expires(t.invite_expires_at)}`;
@@ -570,7 +814,15 @@ function Tenants({ lease, currency, reload }: { lease: Lease; currency: string; 
         </StatusMessage>
       ) : null}
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
-      <InviteForm lease={lease} reload={reload} pending={notInvited(lease)} />
+      {inviting ? (
+        <InviteForm lease={lease} reload={reload} pending={notInvited(lease)} autoFocus onCancel={closeInvite}
+          onSent={(message) => { setNote({ message, kind: "success" }); closeInvite(); }} />
+      ) : (
+        <Button id={inviteId} variant="quiet" type="button" className="justify-self-start"
+          onPress={() => { setNote(none); setInviting(true); }}>
+          Invite tenants
+        </Button>
+      )}
     </div>
   );
 }
@@ -591,8 +843,12 @@ const toCents = (v: string) => {
   return /^\d+(\.\d{1,2})?$/.test(s) ? Math.round(Number(s) * 100) : 0;
 };
 
-/** Invites one or more tenants in one send (Hansen, 2026-12-18). On a joint lease no share is asked. */
-function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Promise<void>; pending: FoundTenant[] }) {
+/** Invites one or more tenants in one send (Hansen, 2026-12-18). On a joint lease no share is asked. In a lease card
+ *  it sits in a tinted box with Cancel (`onCancel`); as step 3 (`steps`) it has Back and "Skip for now". */
+function InviteForm({ lease, reload, pending, onSent, onCancel, steps, autoFocus = false }: {
+  lease: Lease; reload: () => Promise<void>; pending: FoundTenant[]; onSent: (message: string) => void;
+  onCancel?: () => void; steps?: { onBack: () => void; onSkip: () => void }; autoFocus?: boolean;
+}) {
   const counter = useRef(0);
   const blankRow = (t?: FoundTenant): InviteRow =>
     ({ key: counter.current++, first_name: t?.first_name ?? "", last_name: t?.last_name ?? "", email: t?.email ?? "", rent: "" });
@@ -602,13 +858,6 @@ function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Pr
   const [note, setNote] = useState<Note>(none);
   const [busy, setBusy] = useState(false);
   const n = useId();
-  const isBlank = (r: InviteRow) => !r.first_name && !r.last_name && !r.email && !r.rent;
-  // After invites go out, the tenants still named in the lease fill the empty form.
-  const pendingKey = pending.map((t) => `${t.first_name}|${t.last_name}|${t.email ?? ""}`).join(";");
-  useEffect(() => {
-    setRows((old) => (old.every(isBlank) ? fresh() : old));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pendingKey]);
 
   const set = (key: number, field: Exclude<keyof InviteRow, "key">) => (v: string) =>
     setRows((old) => old.map((r) => (r.key === key ? { ...r, [field]: v } : r)));
@@ -628,6 +877,7 @@ function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Pr
     setRows((old) => old.map((r, i) => ({ ...r, rent: ((each + (i < extra ? 1 : 0)) / 100).toFixed(2) })));
   };
   const fieldId = (key: number, field: string) => `i-${field}-${key}-${n}`;
+  const sendLabel = rows.length > 1 ? `Send ${rows.length} invites` : "Send invite";
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -652,18 +902,15 @@ function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Pr
     track("portal_tenant_invited", { count: rows.length });
     const names = andList(rows.map((r) => r.first_name.trim()));
     setErrors({});
-    setNote({
-      message: `We emailed ${names} ${rows.length > 1 ? "invites" : "an invite"} from accounts@prospecthorizon.properties.${res.data.warning ? ` ${res.data.warning}` : ""}`,
-      kind: "success",
-    });
-    setRows([blankRow()]);
+    setNote(none);
     await reload();
+    onSent(`We emailed ${names} ${rows.length > 1 ? "invites" : "an invite"} from accounts@prospecthorizon.properties.${res.data.warning ? ` ${res.data.warning}` : ""}`);
   };
 
   const fromLease = pending.filter((t) => rows.some((r) => r.first_name === t.first_name && r.last_name === t.last_name));
   return (
-    <Form className={`${portalFormClass} rounded-lg bg-tint p-4`} validationBehavior="aria" onSubmit={onSubmit}>
-      <h4 className="font-semibold">Invite tenants</h4>
+    <Form className={steps ? portalFormClass : `${portalFormClass} ${panelClass}`} validationBehavior="aria" onSubmit={onSubmit}>
+      {steps ? null : <h4 className="font-semibold">Invite tenants</h4>}
       {fromLease.length ? (
         <p className="text-sm text-muted">
           {`From the lease: ${andList(fromLease.map((t) => `${t.first_name} ${t.last_name}`))}. Add ${fromLease.length > 1 ? "each one's" : "their"} email${lease.joint ? "" : " and monthly share"}.`}
@@ -687,7 +934,7 @@ function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Pr
             ) : null}
             <FieldRow cols={2}>
               <InputField id={fieldId(r.key, "first_name")} label="First name" value={r.first_name} onChange={set(r.key, "first_name")}
-                error={e.first_name} isRequired maxLength={60} autoComplete="off" />
+                error={e.first_name} isRequired maxLength={60} autoComplete="off" autoFocus={autoFocus && i === 0} />
               <InputField id={fieldId(r.key, "last_name")} label="Last name" value={r.last_name} onChange={set(r.key, "last_name")}
                 error={e.last_name} isRequired maxLength={60} autoComplete="off" />
             </FieldRow>
@@ -718,9 +965,15 @@ function InviteForm({ lease, reload, pending }: { lease: Lease; reload: () => Pr
             : `With these invites, the shares add up to ${money(withThese)}. The total rent is ${money(lease.total_rent_cents)}.`}
         </StatusMessage>
       ) : null}
-      <Button variant="lamp" type="submit" className={`justify-self-start ${busyClass}`} isDisabled={busy}>
-        {rows.length > 1 ? `Send ${rows.length} invites` : "Send invite"}
-      </Button>
+      {steps ? (
+        <StepButtons onBack={steps.onBack} busy={busy} label={sendLabel}
+          extra={<Button variant="quiet" type="button" isDisabled={busy} onPress={steps.onSkip}>Skip for now</Button>} />
+      ) : (
+        <div className="flex flex-wrap gap-3">
+          <Button variant="lamp" type="submit" className={busyClass} isDisabled={busy}>{sendLabel}</Button>
+          {onCancel ? <Button variant="quiet" type="button" isDisabled={busy} onPress={onCancel}>Cancel</Button> : null}
+        </div>
+      )}
       <StatusMessage kind={note.kind} compact>{note.message}</StatusMessage>
     </Form>
   );
