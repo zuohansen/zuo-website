@@ -49,7 +49,7 @@ const enThread: ThreadItem[] = [
 ];
 
 const en = {
-  kicker: "For landlords tired of padded repair bills, unanswered calls and fees that keep adding up",
+  kicker: "For landlords tired of expensive, subpar vendors, unanswered calls and padded repair bills",
   headline: "No monthly fee. No markups. We get paid only when we save you money.",
   lede: "Many property managers take 10% to 12% of your rent, then add 10% to 20% to every repair bill. We take neither. We get paid only when a repair comes in under its benchmark price, and we split that saving with you 50/50.",
   ctaContact: "Tell us about your property",
@@ -159,7 +159,7 @@ const esThread: ThreadItem[] = [
 export const heroMessages: Record<Locale, typeof en> = {
   en,
   zh: {
-    kicker: "专为受够了维修账单虚高、电话没人接、费用越收越多的房东打造",
+    kicker: "专为受够了维修团队又贵又差、电话没人接、维修账单虚高的房东打造",
     headline: "不收月费，不加价。帮您省了钱，我们才赚钱。",
     lede: "很多物业经理要拿走您 10% 到 12% 的租金，还要在每张维修账单上再加 10% 到 20%。这两样我们都不收。只有维修费低于这项维修的参考价，我们才赚钱，省下的钱和您五五分成。",
     ctaContact: "告诉我们您的房产情况",
@@ -171,7 +171,7 @@ export const heroMessages: Record<Locale, typeof en> = {
     thread: zhThread,
   },
   es: {
-    kicker: "Para dueños cansados de facturas de reparación infladas, llamadas sin respuesta y cobros que se van sumando",
+    kicker: "Para dueños cansados de contratistas caros y mediocres, llamadas sin respuesta y facturas de reparación infladas",
     headline: "Sin cuota mensual. Sin recargos. Solo cobramos cuando te ahorramos dinero.",
     lede: "Muchos administradores de propiedades se quedan con el 10% al 12% de tu renta y luego le suman entre 10% y 20% a cada factura de reparación. Nosotros no cobramos ninguna de las dos cosas. Solo cobramos cuando una reparación sale por debajo de su precio de referencia, y ese ahorro lo dividimos contigo mitad y mitad.",
     ctaContact: "Cuéntanos de tu propiedad",
