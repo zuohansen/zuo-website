@@ -1,6 +1,8 @@
 import type { CSSProperties, ReactNode } from "react";
 import { Card } from "../components/Card";
 import { Wrap } from "../components/Wrap";
+import { useMessages } from "../i18n/useMessages";
+import { resultsMessages } from "../i18n/messages/home/results";
 import { sectionClass, sectionHeadClass } from "./styles";
 
 // The small product views on each card (decorative: the card's text says the same).
@@ -58,95 +60,91 @@ function Outcome({ view, title, text, metric, metricText }: { view: ReactNode; t
 
 /** What you get: four outcome cards, each pairing a small product view with a result. */
 export default function Results() {
+  const t = useMessages(resultsMessages);
   return (
     <section className={`${sectionClass} tint bg-tint`} id="results" aria-labelledby="results-title">
       <Wrap>
         <div className={sectionHeadClass}>
-          <h2 id="results-title">What you can hold us to</h2>
+          <h2 id="results-title">{t.title}</h2>
         </div>
         <div className="outcomes mt-8 grid grid-cols-1 gap-5 md:mt-12 md:grid-cols-2">
           <Outcome
             view={
               <>
                 <div className={demoHead}>
-                  <span>Replace the tank water heater</span>
-                  <span>Benchmark: $882 to $1,826</span>
+                  <span>{t.quotes.job}</span>
+                  <span>{t.quotes.benchmark}</span>
                 </div>
                 <QuoteRow letter="A" w="28%" price="$1,150" best />
                 <QuoteRow letter="B" w="46%" price="$1,320" />
                 <QuoteRow letter="C" w="63%" price="$1,480" />
               </>
             }
-            title="Every quote itemized and checked"
-            text="Each quote is compared with its benchmark price, and the statement names the source, so you can check it yourself."
-            metric="3 to 5"
-            metricText="itemized quotes on every job above the amount you set"
+            title={t.quotes.title}
+            text={t.quotes.text}
+            metric={t.quotes.metric}
+            metricText={t.quotes.metricText}
           />
           <Outcome
             view={
               <>
                 <div className={demoHead}>
-                  <span>A text to you</span>
-                  <span>Tuesday, 9:06 AM</span>
+                  <span>{t.approve.head}</span>
+                  <span>{t.approve.time}</span>
                 </div>
-                <p className={theirs}>
-                  Hansen recommends quote A: $1,150, which is $204 under the benchmark. Reply YES to approve.
-                </p>
-                <p className={mine}>YES</p>
+                <p className={theirs}>{t.approve.message}</p>
+                <p className={mine}>{t.approve.reply}</p>
                 <p className="demo-note justify-self-center text-xs text-muted">
-                  Approved. The plumber is booked for Wednesday at 1 PM.
+                  {t.approve.note}
                 </p>
               </>
             }
-            title="You decide, by text or in your portal"
-            text="You see the options side by side with Hansen's recommendation. Small jobs under your limit go ahead without asking you."
-            metric="1 text"
-            metricText="to approve a repair"
+            title={t.approve.title}
+            text={t.approve.text}
+            metric={t.approve.metric}
+            metricText={t.approve.metricText}
           />
           <Outcome
             view={
               <>
                 <div className={demoHead}>
-                  <span>Your tenant and Prospect Horizon Properties</span>
-                  <span>Tuesday, 2:14 AM</span>
+                  <span>{t.answers.head}</span>
+                  <span>{t.answers.time}</span>
                 </div>
-                <p className={theirs}>There's water on the floor by the water heater.</p>
-                <p className={mine}>
-                  Let's stop it first. Turn the valve on the cold-water pipe at the top of the heater to off, and tell
-                  me when it's done.
-                </p>
-                <p className={theirs}>Done.</p>
+                <p className={theirs}>{t.answers.tenant}</p>
+                <p className={mine}>{t.answers.reply}</p>
+                <p className={theirs}>{t.answers.tenantDone}</p>
               </>
             }
-            title="Answers at any hour"
-            text="Your tenant gets help right away, and real emergencies go straight to Hansen."
-            metric="Minutes"
-            metricText="to answer your tenant, day or night"
+            title={t.answers.title}
+            text={t.answers.text}
+            metric={t.answers.metric}
+            metricText={t.answers.metricText}
           />
           <Outcome
             view={
               <>
                 <div className={demoHead}>
-                  <span>Your statement</span>
-                  <span>Water heater</span>
+                  <span>{t.split.head}</span>
+                  <span>{t.split.job}</span>
                 </div>
                 <dl className="mini-ledger m-0 grid">
-                  <LedgerRow term="Benchmark" value="$1,354" />
-                  <LedgerRow term="Price paid" value="$1,150" />
-                  <LedgerRow term="Saving" value="$204" />
-                  <LedgerRow term="Our share, 50%" value="$102" />
-                  <LedgerRow term="You keep" value="$102" keep />
+                  <LedgerRow term={t.split.benchmark} value="$1,354" />
+                  <LedgerRow term={t.split.paid} value="$1,150" />
+                  <LedgerRow term={t.split.saving} value="$204" />
+                  <LedgerRow term={t.split.share} value="$102" />
+                  <LedgerRow term={t.split.keep} value="$102" keep />
                 </dl>
               </>
             }
-            title="We split every saving with you"
-            text="We never mark up a bill or take a fee from a vendor. Every dollar is on your statement, traced to the vendor's invoice."
-            metric="50/50"
-            metricText="split of every dollar we save you"
+            title={t.split.title}
+            text={t.split.text}
+            metric={t.split.metric}
+            metricText={t.split.metricText}
           />
         </div>
         <p className="terms-note mt-5 text-sm text-muted">
-          Every promise here goes into your agreement. The examples show how a repair works.
+          {t.note}
         </p>
       </Wrap>
     </section>

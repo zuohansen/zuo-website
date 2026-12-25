@@ -4,6 +4,7 @@ import {
   ChevronRight,
   CircleAlert,
   CircleCheck,
+  Globe,
   Info,
   LoaderCircle,
   Menu,
@@ -17,6 +18,7 @@ import {
 
 const ICONS = {
   menu: Menu,
+  globe: Globe,
   close: X,
   check: Check,
   minus: Minus,

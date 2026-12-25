@@ -25,26 +25,26 @@ export function num(value: string) {
 
 export const RATES = { share: 0.5, ceiling: 0.75, typicalLow: 0.1, typicalHigh: 0.12 };
 
-/** The extra checks some fields have, with their messages. */
+/** The extra checks some fields have. Their messages are in app/i18n/messages/home/contact.ts (`checks`). */
 export type Check = "email" | "phone" | "zip";
-const checks: Record<Check, (v: string) => true | string> = {
-  email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) || "Enter an email address like name@example.com.",
-  phone: (v) => v.replace(/\D/g, "").length >= 10 || "Enter a phone number with at least 10 digits.",
-  zip: (v) => /^\d{5}(-\d{4})?$/.test(v) || "Enter a 5-digit ZIP code.",
+const checks: Record<Check, (v: string) => boolean> = {
+  email: (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v),
+  phone: (v) => v.replace(/\D/g, "").length >= 10,
+  zip: (v) => /^\d{5}(-\d{4})?$/.test(v),
 };
 
 /** A field's rule: `msg` when it's required and empty, `check` for its format. */
 export type Rule = { required?: boolean; msg?: string; check?: Check };
 
+/** The messages for a wrong format, and `fill` for a required field with no `msg` of its own. */
+export type CheckMessages = Record<Check | "fill", string>;
+
 /** The message to show for a value, or "" when it's fine (the old `validate`). */
-export function fieldError(value: string, rule: Rule | undefined) {
+export function fieldError(value: string, rule: Rule | undefined, messages: CheckMessages) {
   const v = value.trim();
   if (!rule) return "";
-  if (rule.required && !v) return rule.msg || "Fill in this field.";
-  if (v && rule.check) {
-    const result = checks[rule.check](v);
-    if (result !== true) return result;
-  }
+  if (rule.required && !v) return rule.msg || messages.fill;
+  if (v && rule.check && !checks[rule.check](v)) return messages[rule.check];
   return "";
 }
 

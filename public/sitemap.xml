@@ -1,9 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- The pages search engines may list. Every other page answers "noindex" (worker/index.js), so only the home page is
-     here. robots.txt points crawlers to this file; test/seo.test.js checks that each page listed is served, may be
-     listed, and names itself as its canonical address. -->
+<!-- The pages search engines may list: the home page in English, Chinese and Spanish. Every other page answers
+     "noindex" (worker/index.js). Each home page links to the other two languages itself (hreflang, app/root.tsx).
+     robots.txt points crawlers to this file; test/seo.test.js checks that it lists every translated page
+     (app/i18n/pages.ts) in every language, and that each one is served, may be listed, and names itself as its
+     canonical address. -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://prospecthorizon.properties/</loc>
+  </url>
+  <url>
+    <loc>https://prospecthorizon.properties/zh</loc>
+  </url>
+  <url>
+    <loc>https://prospecthorizon.properties/es</loc>
   </url>
 </urlset>

@@ -8,8 +8,9 @@ import type { PageHandle } from "../root";
 import { HomeHeader } from "../components/SiteHeader";
 import { SiteFooter } from "../components/SiteFooter";
 import { track } from "../lib/analytics";
-import { HOME_TITLE } from "../lib/seo";
+import { homeMeta } from "../lib/seo";
 import { homeStructuredData } from "../lib/structured-data";
+import { localeFromPath } from "../i18n/locale";
 import Hero from "../home/Hero";
 import Problems from "../home/Problems";
 import How from "../home/How";
@@ -19,19 +20,19 @@ import Pricing from "../home/Pricing";
 import About from "../home/About";
 import Contact from "../home/Contact";
 
-export const meta: Route.MetaFunction = () => [
-  { title: HOME_TITLE },
-  { tagName: "link", rel: "canonical", href: "https://prospecthorizon.properties/" },
-  {
-    // About 160 characters, which is what search results show.
-    name: "description",
-    content:
-      "No monthly fee and no repair markups. We get paid only when a repair comes in under its benchmark price. In New York City, the Tri-State area, Atlanta and Toronto.",
-  },
-  { name: "claude:viewport-fit-sides", content: "cover" },
-  // Who we are, what we offer, where, and the FAQ, for search and AI answer engines (app/lib/structured-data.ts).
-  { "script:ld+json": homeStructuredData() },
-];
+export const meta: Route.MetaFunction = ({ location }) => {
+  const locale = localeFromPath(location.pathname);
+  const { title, description, canonical } = homeMeta(locale);
+  return [
+    { title },
+    { tagName: "link", rel: "canonical", href: canonical },
+    { name: "description", content: description },
+    { name: "claude:viewport-fit-sides", content: "cover" },
+    // Who we are, what we offer, where, and the FAQ, in the page's language, for search and AI answer engines
+    // (app/lib/structured-data.ts).
+    { "script:ld+json": homeStructuredData(locale) },
+  ];
+};
 
 export const handle: PageHandle = {
   headScripts: [
@@ -77,7 +78,7 @@ export default function Home() {
         <About />
         <Contact />
       </main>
-      <SiteFooter variant="home" />
+      <SiteFooter variant="home" languages />
     </>
   );
 }

@@ -27,7 +27,8 @@ type Shared = {
   className?: string;
   /** Send the home page's `cta_clicked` event on press (label = the button's text, place = the nearest section id,
    *  "header", "footer" or dialog id). Use it on the home page only: the vendor pages never sent it. */
-  trackCta?: boolean;
+  /** true sends the visible text; a string sends that English label (use it on translated pages). */
+  trackCta?: boolean | string;
   /** Overrides the `place` that `trackCta` sends, e.g. "login" for a button inside the React Aria log-in Modal. */
   ctaPlace?: string;
 };
@@ -49,7 +50,7 @@ export function Button({
       size={size}
       className={className}
       onPress={(e) => {
-        if (trackCta) trackCtaClick(e.target, ctaPlace);
+        if (trackCta) trackCtaClick(e.target, ctaPlace, typeof trackCta === "string" ? trackCta : undefined);
         onPress?.(e);
       }}
     />
@@ -73,7 +74,7 @@ export function LinkButton({
         `btn ${buttonStyles({ ...renderProps, variant, size, className: cls })}`,
       )}
       onPress={(e) => {
-        if (trackCta) trackCtaClick(e.target, ctaPlace);
+        if (trackCta) trackCtaClick(e.target, ctaPlace, typeof trackCta === "string" ? trackCta : undefined);
         onPress?.(e);
       }}
     />

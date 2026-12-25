@@ -1,29 +1,7 @@
 import { Wrap } from "../components/Wrap";
+import { useMessages } from "../i18n/useMessages";
+import { howMessages } from "../i18n/messages/home/how";
 import { sectionClass, sectionHeadClass } from "./styles";
-
-const STEPS = [
-  ["Your tenant reports the problem", "By text, phone call or photo, at any hour."],
-  [
-    "We work out what's wrong, and what's been done before",
-    "Our AI Property Manager asks the right questions and walks the tenant through simple fixes. It reads the home's repair history, from before you owned it and since, so nothing is fixed twice. Real emergencies go straight to Hansen.",
-  ],
-  [
-    "We line up 3 to 5 vendors",
-    "We ask local vendors for itemized quotes and book their on-site inspections at times that suit your tenant.",
-  ],
-  [
-    "We check every quote",
-    "Each one is checked line by line against the benchmark price and the home's history. Hansen recommends one.",
-  ],
-  [
-    "You approve, by text or in your owner portal",
-    "You see the quotes side by side, with Hansen's recommendation. Small jobs under an amount you set go ahead without asking you.",
-  ],
-  [
-    "The job is done and checked",
-    "Your tenant confirms the fix. We match the vendor's own invoice and the before and after photos against the quote, and you get all three.",
-  ],
-] as const;
 
 // Each step's number is a navy disc (a CSS counter), joined to the next step by a line: across on wide screens,
 // down the left side below 1280px.
@@ -35,18 +13,16 @@ const step = [
 
 /** How it works: from a tenant's text to a finished job, in six steps. */
 export default function How() {
+  const t = useMessages(howMessages);
   return (
     <section className={sectionClass} id="how" aria-labelledby="how-title">
       <Wrap>
         <div className={sectionHeadClass}>
-          <h2 id="how-title">From a tenant's text to a finished job</h2>
-          <p>
-            You never have to be there. Your tenant books the visits, Hansen checks every recommendation, and you see every
-            step.
-          </p>
+          <h2 id="how-title">{t.title}</h2>
+          <p>{t.lead}</p>
         </div>
         <ol className="steps mx-0 mt-8 mb-0 grid max-w-2xl list-none grid-cols-1 gap-7 p-0 [counter-reset:step] md:mt-12 xl:max-w-none xl:grid-cols-6 xl:gap-6">
-          {STEPS.map(([title, text]) => (
+          {t.steps.map(({ title, text }) => (
             <li key={title} className={step}>
               <h3 className="text-lg">{title}</h3>
               <p className="text-muted">{text}</p>

@@ -33,6 +33,7 @@ import {
 } from "./lib.js";
 import { portalRoute } from "./portal.js";
 import { addressRoute } from "./address.js";
+import { LOCALIZED_PAGES, PREFIXED_LOCALES } from "../app/i18n/pages.ts";
 
 // Emails go out from the site's own domain, which has Cloudflare Email Routing turned on.
 const FROM = "leads@prospecthorizon.properties";
@@ -106,6 +107,71 @@ const ROBOTS_STAGING = `User-agent: *
 Disallow: /
 `;
 
+// ---------- Languages (the site is built in English, Chinese under /zh and Spanish under /es) ----------
+
+// The cookie the language switch sets (app/components/LanguageSwitch.tsx): "en", "zh" or "es".
+const LANG_COOKIE = "ph_lang";
+const LANGUAGE_NAMES = { en: "English", zh: "Chinese", es: "Spanish" };
+// The addresses (in English) of every translated page (only the home page), and the /zh or /es at the start of an address.
+const TRANSLATED = new Set(LOCALIZED_PAGES);
+const LOCALE_PREFIX = new RegExp(`^/(${PREFIXED_LOCALES.join("|")})(/.*)?$`);
+
+// The language the visitor chose with the switch, or null.
+function cookieLanguage(request) {
+  const m = (request.headers.get("Cookie") || "").match(new RegExp(`(?:^|;\\s*)${LANG_COOKIE}=(en|zh|es)(?:;|$)`));
+  return m ? m[1] : null;
+}
+
+// The first language the browser asks for that the site has, by q-value ("zh-CN,zh;q=0.9,en;q=0.8" is Chinese;
+// "fr,es;q=0.5" is Spanish; "fr" alone is English). Chinese in any form (zh-TW too) gets the Simplified Chinese pages.
+// With no Accept-Language, or none we have, English.
+function acceptedLanguage(request) {
+  const ranked = (request.headers.get("Accept-Language") || "")
+    .split(",")
+    .map((part, order) => {
+      const [tag, ...params] = part.trim().toLowerCase().split(";");
+      const q = params.map((p) => p.trim()).find((p) => p.startsWith("q="));
+      return { tag: tag.trim(), q: q === undefined ? 1 : Number(q.slice(2)), order };
+    })
+    .filter((l) => l.tag && l.q > 0)
+    .sort((a, b) => b.q - a.q || a.order - b.order);
+  for (const { tag } of ranked) {
+    if (/^zh(-|$)/.test(tag)) return "zh";
+    if (/^es(-|$)/.test(tag)) return "es";
+    if (/^en(-|$)/.test(tag)) return "en";
+  }
+  return "en";
+}
+
+// A visitor who opens an English page in a browser, and who chose Chinese or Spanish with the switch (the cookie) or
+// whose browser asks for one of them, is sent to that language's home page, with the same query. Only the home page
+// qualifies: never the vendor and portal pages, /api, files, /reference or an address that already has a language.
+// Search engines ask for no language, so they get English. The answer depends on the visitor, so it is never cached.
+function chooseLanguage(request, url) {
+  if (request.method !== "GET" || !(request.headers.get("Accept") || "").includes("text/html")) return null;
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : url.pathname;
+  if (!TRANSLATED.has(path)) return null;
+  const language = cookieLanguage(request) || acceptedLanguage(request);
+  if (language === "en") return null;
+  const target = path === "/" ? `/${language}` : `/${language}${path}`;
+  return new Response(null, {
+    status: 302,
+    headers: { Location: target + url.search, Vary: "Accept-Language, Cookie", "Cache-Control": "private, no-store" },
+  });
+}
+
+// An address in a language: "/vendors" is "/zh/vendors", "/" is "/zh". English stays as it is.
+const inLanguage = (path, language) => (language === "en" ? path : path === "/" ? `/${language}` : `/${language}${path}`);
+
+// A request for an address under /zh or /es: the built home page (/zh, /es), and, for anything else, that language's
+// page-not-found page, with status 404. Only the home page is translated; /zh/vendors and the rest don't exist.
+function languagePage(request, url, env, language, rest) {
+  if (url.pathname.length > 3 && url.pathname.endsWith("/")) return Response.redirect(`${url.origin}${url.pathname.replace(/\/+$/, "")}${url.search}`, 301);
+  if (TRANSLATED.has(rest)) return page(request, url, env, url.pathname);
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  return notFoundPage(request, url, env, language);
+}
+
 // The build's files in /assets/ have a fingerprint of their contents in their names, so a changed file always gets a
 // new name. Browsers may keep them for a year without asking again.
 const IMMUTABLE = "public, max-age=31536000, immutable";
@@ -155,6 +221,10 @@ async function route(request, env, ctx) {
   }
   const channel = CHANNELS[url.pathname.replace(/\/+$/, "").toLowerCase()];
   if (channel) return Response.redirect(`${url.origin}/?${channel}`, 302);
+  const language = chooseLanguage(request, url);
+  if (language) return language;
+  const prefixed = url.pathname.match(LOCALE_PREFIX);
+  if (prefixed) return languagePage(request, url, env, prefixed[1], (prefixed[2] || "/").replace(/(.)\/+$/, "$1"));
   if (url.pathname.startsWith(RELAY + "/")) return relay(request, url);
   if (url.pathname === "/api/contact") {
     if (request.method !== "POST") return reply({ ok: false, error: "Use POST." }, 405);
@@ -220,8 +290,8 @@ async function route(request, env, ctx) {
 }
 
 // The built page-not-found page (app/routes/not-found.tsx, prerendered at /404), with status 404.
-async function notFoundPage(request, url, env) {
-  const built = await env.ASSETS.fetch(new Request(new URL("/404", url), { method: request.method === "HEAD" ? "HEAD" : "GET" }));
+async function notFoundPage(request, url, env, language = "en") {
+  const built = await env.ASSETS.fetch(new Request(new URL(inLanguage("/404", language), url), { method: request.method === "HEAD" ? "HEAD" : "GET" }));
   if (!built.ok) return new Response("Not found", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const headers = new Headers(built.headers);
   headers.set("Cache-Control", "no-store");
@@ -270,6 +340,8 @@ async function contact(request, env, ctx) {
   if (lead.zip && !/^\d{5}(-\d{4})?$/.test(lead.zip)) problems.push("zip");
   if (!UNITS.includes(lead.units)) problems.push("units");
   if (problems.length) return reply({ ok: false, error: "Some details need fixing.", fields: problems }, 400);
+  // The language of the page the form was on. It goes only into the email Hansen receives, never into the database.
+  const language = Object.hasOwn(LANGUAGE_NAMES, body.locale) ? body.locale : "en";
 
   const saved = await env.DB.prepare(
     `INSERT INTO leads (first_name, last_name, street, unit, city, state, zip, email, phone, units, notes)
@@ -280,12 +352,12 @@ async function contact(request, env, ctx) {
   ).first();
 
   // Email in the background, so the owner sees "Thanks" right away.
-  if (env.LEAD_EMAIL && env.LEAD_TO) ctx.waitUntil(notify(env, saved.id, lead));
+  if (env.LEAD_EMAIL && env.LEAD_TO) ctx.waitUntil(notify(env, saved.id, lead, language));
 
   return reply({ ok: true });
 }
 
-async function notify(env, id, lead) {
+async function notify(env, id, lead, language = "en") {
   const address = [lead.street, lead.unit, `${lead.city}, ${lead.state} ${lead.zip}`].filter(Boolean).join(", ");
   const text = [
     `New lead #${id} from the website.`,
@@ -295,6 +367,7 @@ async function notify(env, id, lead) {
     `Units: ${lead.units || "not given"}`,
     `Email: ${lead.email}`,
     `Phone: ${lead.phone}`,
+    `Language: ${LANGUAGE_NAMES[language]}`,
     "",
     "Anything else:",
     lead.notes || "(nothing)",

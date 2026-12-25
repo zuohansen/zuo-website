@@ -33,6 +33,30 @@ describe("link previews", () => {
     });
   }
 
+  // The translated home pages: their own words, their own picture (the headline in that language) and their own
+  // canonical address.
+  for (const [path, headline] of [
+    ["/zh", "不收月费，不加价。帮您省了钱，我们才赚钱。"],
+    ["/es", "Sin cuota mensual. Sin recargos. Solo cobramos cuando te ahorramos dinero."],
+  ]) {
+    it(`${path} has a preview in its own language`, async () => {
+      const res = await SELF.fetch(`${SITE}${path}`);
+      expect(res.status).toBe(200);
+      const html = await res.text();
+      const image = `${SITE}/og/prospect-horizon-${path.slice(1)}.png`;
+      expect(tag(html, "property", "og:title")).toBe(title(html));
+      expect(tag(html, "property", "og:description")).toBe(headline);
+      expect(tag(html, "property", "og:image")).toBe(image);
+      expect(tag(html, "name", "twitter:image")).toBe(image);
+      expect(tag(html, "property", "og:url")).toBe(`${SITE}${path}`);
+      expect(html).toContain(`<link rel="canonical" href="${SITE}${path}"/>`);
+      expect(html.match(/<meta name="description"/g)?.length).toBe(1);
+      const picture = await SELF.fetch(image);
+      expect(picture.status).toBe(200);
+      expect(picture.headers.get("Content-Type")).toBe("image/png");
+    });
+  }
+
   it("the share image is served", async () => {
     const res = await SELF.fetch(IMAGE);
     expect(res.status).toBe(200);

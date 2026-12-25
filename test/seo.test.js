@@ -1,11 +1,14 @@
 // Search engines and AI answer engines: robots.txt, the sitemap, the home page's title and description, and its
-// structured data (app/lib/structured-data.ts), checked against what the built page shows.
+// structured data (app/lib/structured-data.ts) in each language, checked against what each built page shows.
 import { SELF, env, createExecutionContext, waitOnExecutionContext } from "cloudflare:test";
 import { describe, it, expect } from "vitest";
 import worker from "../worker/index.js";
+import { LOCALIZED_PAGES, PREFIXED_LOCALES } from "../app/i18n/pages";
 
 const SITE = "https://prospecthorizon.properties";
 const BRAND = "Prospect Horizon Properties";
+/** Each language's home page. */
+const HOMES = ["/", ...PREFIXED_LOCALES.map((prefix) => `/${prefix}`)];
 
 /** Text as React writes it into the page. */
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -15,9 +18,9 @@ const unesc = (s) => s.replace(/&#x27;/g, "'").replace(/&quot;/g, '"').replace(/
 const disallowed = (robots) =>
   robots.split("\n").filter((l) => /^Disallow:/i.test(l)).map((l) => l.replace(/^Disallow:\s*/i, "").trim()).filter(Boolean);
 
-async function homePage() {
-  const res = await SELF.fetch(`${SITE}/`);
-  expect(res.status).toBe(200);
+async function homePage(path = "/") {
+  const res = await SELF.fetch(`${SITE}${path}`);
+  expect(res.status, path).toBe(200);
   return res.text();
 }
 
@@ -77,7 +80,11 @@ describe("sitemap.xml", () => {
     expect(res.headers.get("Content-Type")).toContain("xml");
     const xml = await res.text();
     const locs = [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
-    expect(locs).toContain(`${SITE}/`);
+    // Every translated page, in every language: "/" is /, /zh and /es.
+    const expected = LOCALIZED_PAGES.flatMap((page) =>
+      ["", ...PREFIXED_LOCALES.map((prefix) => `/${prefix}`)].map((pre) => SITE + (page === "/" ? pre || "/" : pre + page))
+    );
+    expect([...locs].sort()).toEqual([...expected].sort());
     const robots = await (await SELF.fetch(`${SITE}/robots.txt`)).text();
     for (const loc of locs) {
       const page = await SELF.fetch(loc);
@@ -110,39 +117,61 @@ describe("home page title and description", () => {
 });
 
 describe("home page structured data", () => {
-  it("describes the site, the business, its founder, the service and the FAQ", async () => {
-    const { data, byType } = structuredData(await homePage());
-    expect(data["@context"]).toBe("https://schema.org");
-    for (const type of ["WebSite", "Organization", "Person", "Service", "FAQPage"]) expect(byType[type], type).toBeTruthy();
-    expect(byType.Organization.name).toBe(BRAND);
-    expect(byType.Organization.url).toBe(`${SITE}/`);
-    expect(byType.Organization.alternateName).toContain("Zuo Property Management");
-    expect(byType.Service.provider["@id"]).toBe(byType.Organization["@id"]);
-    expect(byType.Organization.founder["@id"]).toBe(byType.Person["@id"]);
-  });
+  for (const path of HOMES) {
+    it(`${path} describes the site, the business, its founder, the service and the FAQ`, async () => {
+      const { data, byType } = structuredData(await homePage(path));
+      expect(data["@context"]).toBe("https://schema.org");
+      for (const type of ["WebSite", "Organization", "Person", "Service", "FAQPage"]) expect(byType[type], type).toBeTruthy();
+      expect(byType.Organization.name).toBe(BRAND);
+      expect(byType.Organization.url).toBe(`${SITE}/`);
+      expect(byType.Organization.alternateName).toContain("Zuo Property Management");
+      expect(byType.Service.provider["@id"]).toBe(byType.Organization["@id"]);
+      expect(byType.Organization.founder["@id"]).toBe(byType.Person["@id"]);
+      // Every reference points to a node in the page.
+      const ids = new Set(data["@graph"].map((n) => n["@id"]));
+      for (const [, ref] of JSON.stringify(data).matchAll(/"@id":"([^"]+)"/g)) expect(ids.has(ref), ref).toBe(true);
+    });
 
-  it("every reference points to a node in the page", async () => {
-    const { data } = structuredData(await homePage());
-    const ids = new Set(data["@graph"].map((n) => n["@id"]));
-    const refs = [...JSON.stringify(data).matchAll(/"@id":"([^"]+)"/g)].map((m) => m[1]);
-    for (const ref of refs) expect(ids.has(ref), ref).toBe(true);
-  });
+    it(`${path}: every sentence is the page's own, in its language`, async () => {
+      const html = await homePage(path);
+      const { byType } = structuredData(html);
+      const lang = html.match(/<html lang="([^"]+)"/)[1];
+      const canonical = html.match(/<link rel="canonical" href="([^"]+)"\/>/)[1];
+      expect(byType.FAQPage.inLanguage).toBe(lang);
+      expect(byType.FAQPage.url).toBe(canonical);
 
-  it("the FAQ matches the questions and answers on the page", async () => {
-    const html = await homePage();
-    const { byType } = structuredData(html);
-    const questions = byType.FAQPage.mainEntity;
-    expect(questions.length).toBeGreaterThanOrEqual(5);
-    for (const q of questions) {
-      expect(html, q.name).toContain(`<h3>${esc(q.name)}</h3>`);
-      expect(html, q.name).toContain(esc(q.acceptedAnswer.text));
+      const questions = byType.FAQPage.mainEntity;
+      expect(questions.length).toBeGreaterThanOrEqual(5);
+      for (const q of questions) {
+        expect(html, q.name).toContain(`<h3>${esc(q.name)}</h3>`);
+        expect(html, q.name).toContain(esc(q.acceptedAnswer.text));
+      }
+      const h1 = unesc(html.match(/<h1[^>]*>([^<]*)<\/h1>/)[1]);
+      expect(byType.Organization.slogan).toBe(h1);
+      const description = unesc(html.match(/<meta name="description" content="([^"]*)"/)[1]);
+      expect(byType.Organization.description).toBe(description);
+      expect(html).toContain(esc(byType.Person.description));
+      expect(html).toContain(esc(byType.Service.description));
+      const title = unesc(html.match(/<title>([^<]*)<\/title>/)[1]);
+      expect(title).toContain(byType.Service.name);
+      expect(byType.Organization.image).toBe(html.match(/<meta property="og:image" content="([^"]+)"/)[1]);
+    });
+  }
+
+  it("the Chinese and Spanish data is not the English data", async () => {
+    const english = structuredData(await homePage("/")).byType;
+    for (const path of HOMES.filter((p) => p !== "/")) {
+      const other = structuredData(await homePage(path)).byType;
+      expect(other.FAQPage.mainEntity[0].name, path).not.toBe(english.FAQPage.mainEntity[0].name);
+      expect(other.Service.description, path).not.toBe(english.Service.description);
+      expect(other.Organization["@id"], path).toBe(english.Organization["@id"]);
     }
   });
 
-  it("the areas, headline, phone and logo match the page", async () => {
+  it("the areas, phone and logo match the page", async () => {
     const html = await homePage();
     const { byType } = structuredData(html);
-    // The areas the hero names, and each area in the data is one of them.
+    // The areas the English hero names, and each area in the data is one of them.
     const shown = ["New York City", "Tri-State area", "Greater Atlanta", "Greater Toronto"];
     const where = unesc(html.match(/<p class="where[^"]*">([^<]*)<\/p>/)[1]);
     for (const area of shown) expect(where, area).toContain(area);
@@ -150,9 +179,6 @@ describe("home page structured data", () => {
       expect(shown.some((area) => place.name.includes(area)), place.name).toBe(true);
     }
     expect(byType.Service.areaServed).toEqual(byType.Organization.areaServed);
-
-    const h1 = unesc(html.match(/<h1[^>]*>([^<]*)<\/h1>/)[1]);
-    expect(byType.Organization.slogan).toBe(h1);
 
     expect(html).toContain(`href="sms:${byType.Organization.telephone}"`);
 

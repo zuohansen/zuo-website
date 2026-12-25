@@ -5,8 +5,11 @@ import { Wrap } from "../components/Wrap";
 import { Link } from "../components/kit/Link";
 import { Slider } from "../components/kit/Slider";
 import { TextField } from "../components/kit/TextField";
-import { fmt, num, RATES, trackOnce } from "./bottom/shared";
-import { FAQ } from "./faq";
+import { num, RATES, trackOnce } from "./bottom/shared";
+import { useLocale } from "../i18n/locale";
+import { useMessages } from "../i18n/useMessages";
+import { formatDate, formatPrice } from "../i18n/format";
+import { pricingMessages } from "../i18n/messages/home/pricing";
 
 // The pricing section: the $0 / 50% / 75% fee list with the rent box, the repair calculator with its price scale drawn
 // to scale, what we never charge, and the questions. The calculators work exactly as the old page script did.
@@ -61,7 +64,15 @@ function Fee({ figure, children }: { figure: string; children: ReactNode }) {
 const ledgerRow = "flex items-baseline justify-between gap-4 py-2";
 const ledgerDd = "m-0 whitespace-nowrap text-right font-semibold tabular-nums";
 
+/** The day the example range's cost guide was last updated. */
+const SOURCE_UPDATED = Date.UTC(2026, 9, 16);
+
 export default function Pricing() {
+  const t = useMessages(pricingMessages);
+  const locale = useLocale();
+  // Money as the page has always shown it ("$1,354", or "$1,354.50" when there are cents), in every language.
+  const fmt = (n: number) => formatPrice(Math.round(n * 100) / 100, locale);
+
   // The rent box.
   const [rent, setRent] = useState("2000");
   const rentYear = num(rent) > 0 ? num(rent) * 12 : 0;
@@ -83,11 +94,11 @@ export default function Pricing() {
     const h = num(highS);
     const p = num(paidS);
     if (!(l >= 0) || !(h > l)) {
-      setMsg("Enter a high end that is more than the low end.");
+      setMsg(t.calc.errorRange);
       return;
     }
     if (!(p >= 0)) {
-      setMsg("Enter the price paid.");
+      setMsg(t.calc.errorPaid);
       return;
     }
     setMsg("");
@@ -124,18 +135,19 @@ export default function Pricing() {
       <Wrap>
         <div className="pricing-grid grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] items-start gap-10 md:gap-12 lg:gap-18">
           <div className="pricing-copy grid min-w-0 gap-4">
-            <h2 id="pricing-title">One way we make money: saving you money.</h2>
+            <h2 id="pricing-title">{t.title}</h2>
             <p className="text-xl leading-normal text-muted">
-              We look after your tenants, rent and repairs for no monthly fee. When we get a repair done for less than its benchmark price, we split the saving with you 50/50. There are no other fees.
+              {t.lede}
             </p>
             <dl className="fees mx-0 mt-2.5 mb-0 grid border-b border-solid border-line">
               <Fee figure="$0">
                 <p>
-                  <b>Monthly fee.</b> Tenant messages at any hour, rent collection, repairs and vendors, and your monthly statement are all included. A typical property manager charges 10% to 12% of the rent for a single-family home, according to{" "}
-                  <Link href="https://homeguide.com/costs/property-management-fees" target="_blank" rel="noopener">
-                    HomeGuide
-                  </Link>
-                  .
+                  <b>{t.monthly.label}</b>
+                  {t.monthly.body(
+                    <Link key="homeguide" href="https://homeguide.com/costs/property-management-fees" target="_blank" rel="noopener">
+                      HomeGuide
+                    </Link>,
+                  )}
                 </p>
                 <div className="mini-calc grid gap-2 pt-1.5">
                   <TextField
@@ -144,39 +156,44 @@ export default function Pricing() {
                     inputMode="decimal"
                     value={rent}
                     onChange={setRent}
-                    label="Your monthly rent"
+                    label={t.monthly.rentLabel}
                     prefix="$"
                     inputProps={{ min: "0", step: "50" }}
                   />
                   <p className="mini-out text-sm [&_strong]:text-ink [&_strong]:tabular-nums" aria-live="polite">
-                    A typical property manager: <strong id="rent-low">{fmt(Math.round(rentYear * RATES.typicalLow))}</strong> to{" "}
-                    <strong id="rent-high">{fmt(Math.round(rentYear * RATES.typicalHigh))}</strong> a year. With us: <strong>$0</strong> a year.
+                    {t.monthly.rentOut(
+                      <strong key="low" id="rent-low">{fmt(Math.round(rentYear * RATES.typicalLow))}</strong>,
+                      <strong key="high" id="rent-high">{fmt(Math.round(rentYear * RATES.typicalHigh))}</strong>,
+                      <strong key="zero">$0</strong>,
+                    )}
                   </p>
                 </div>
               </Fee>
               <Fee figure="50%">
                 <p>
-                  <b>Repair savings.</b> For each repair, we look up the published benchmark price for that job in your area. It's published as a range, and we use the middle of it. If the price comes in below that, we split the difference with you 50/50. If it doesn't, we earn nothing on that repair.
+                  <b>{t.savings.label}</b>
+                  {t.savings.body}
                 </p>
               </Fee>
               <Fee figure="75%">
                 <p>
-                  <b>Price guarantee.</b> No repair will cost you more than the point 75% of the way up the published benchmark price for that job in your area.
+                  <b>{t.guarantee.label}</b>
+                  {t.guarantee.body}
                 </p>
-                <p>For a job priced at $882 to $1,826, you never pay more than $1,590.</p>
+                <p>{t.guarantee.example}</p>
               </Fee>
             </dl>
           </div>
 
           <Card className="calc-card border border-solid border-line shadow-xl">
-            <h3>See how a repair is priced</h3>
+            <h3>{t.calc.title}</h3>
             <p className="text-muted">
-              Enter the published benchmark price range for a job and the price paid. The example is the range for replacing a tank water heater.
+              {t.calc.intro}
             </p>
             <div className="calc-inputs grid grid-cols-[minmax(0,1fr)] gap-3 sm:grid-cols-3">
               <CalcField
                 id="calc-low"
-                label="Low end of range"
+                label={t.calc.low}
                 value={low}
                 onChange={(v) => {
                   setLow(v);
@@ -185,7 +202,7 @@ export default function Pricing() {
               />
               <CalcField
                 id="calc-high"
-                label="High end of range"
+                label={t.calc.high}
                 value={high}
                 onChange={(v) => {
                   setHigh(v);
@@ -194,7 +211,7 @@ export default function Pricing() {
               />
               <CalcField
                 id="calc-paid"
-                label="Price paid"
+                label={t.calc.paid}
                 value={paid}
                 onChange={(v) => {
                   setPaid(v);
@@ -204,7 +221,7 @@ export default function Pricing() {
             </div>
             <Slider
               id="calc-slider"
-              thumbLabels={["Price paid"]}
+              thumbLabels={[t.calc.paid]}
               minValue={range.min}
               maxValue={Math.max(range.min, range.max)}
               step={SLIDER_STEP}
@@ -240,7 +257,7 @@ export default function Pricing() {
                   className="tick-label absolute top-5 [transform:translateX(-50%)] whitespace-nowrap text-center text-xs leading-snug text-muted"
                   style={{ left: "50%" }}
                 >
-                  Benchmark
+                  {t.calc.tickMid}
                   <b className="block font-semibold text-ink tabular-nums" id="calc-tick-mid">
                     {fmt(view.mid)}
                   </b>
@@ -249,7 +266,7 @@ export default function Pricing() {
                   className="tick-label ceil absolute top-5 [transform:translateX(-50%)] whitespace-nowrap text-center text-xs leading-snug text-over @max-sm:top-14"
                   style={{ left: "75%" }}
                 >
-                  Price guarantee
+                  {t.calc.tickCeil}
                   <b className="block font-semibold text-over tabular-nums" id="calc-tick-ceil">
                     {fmt(view.ceil)}
                   </b>
@@ -264,7 +281,7 @@ export default function Pricing() {
                   id="calc-dot-label"
                   style={{ left: pct + "%", transform: labelShift }}
                 >
-                  Paid {fmt(view.paid)}
+                  {t.calc.dotLabel(fmt(view.paid))}
                 </span>
               </div>
               <div className="scale-ends mt-12 flex justify-between text-xs text-muted tabular-nums @max-sm:mt-21">
@@ -274,52 +291,45 @@ export default function Pricing() {
             </div>
             <dl className="ledger m-0 grid text-sm" aria-live="polite">
               <div className={`${ledgerRow} border-b border-dashed border-line`}>
-                <dt className="min-w-0 text-muted">Benchmark: the middle of the range</dt>
+                <dt className="min-w-0 text-muted">{t.calc.rowMid}</dt>
                 <dd className={ledgerDd} id="calc-mid">{fmt(view.mid)}</dd>
               </div>
               <div className={`${ledgerRow} border-b border-dashed border-line`}>
-                <dt className="min-w-0 text-muted">Price guarantee: never above</dt>
+                <dt className="min-w-0 text-muted">{t.calc.rowCeil}</dt>
                 <dd className={ledgerDd} id="calc-ceil">{fmt(view.ceil)}</dd>
               </div>
               <div className={`save-row ${ledgerRow} border-b border-dashed border-line`}>
-                <dt className="min-w-0 text-muted">Saving vs. benchmark</dt>
-                <dd className={`${ledgerDd} text-save`} id="calc-saved">{view.saved > 0 ? fmt(view.saved) : "None"}</dd>
+                <dt className="min-w-0 text-muted">{t.calc.rowSaved}</dt>
+                <dd className={`${ledgerDd} text-save`} id="calc-saved">{view.saved > 0 ? fmt(view.saved) : t.calc.none}</dd>
               </div>
               <div className={`${ledgerRow} border-b border-dashed border-line`}>
-                <dt className="min-w-0 text-muted">Our share, 50%</dt>
+                <dt className="min-w-0 text-muted">{t.calc.rowShare}</dt>
                 <dd className={ledgerDd} id="calc-share">{fmt(view.share)}</dd>
               </div>
               <div className={`total ${ledgerRow} border-t-2 border-solid border-ink pt-2.5`}>
-                <dt className="min-w-0 font-semibold text-ink">You keep</dt>
+                <dt className="min-w-0 font-semibold text-ink">{t.calc.rowKeep}</dt>
                 <dd className={`${ledgerDd} text-lg text-save`} id="calc-keep">{fmt(view.keep)}</dd>
               </div>
             </dl>
             <StatusMessage id="calc-status" kind={view.within ? "success" : "error"} compact className={`pill w-fit ${view.within ? "ok" : "over"}`}>
-              {view.within ? "Within the price guarantee" : "Above the price guarantee"}
+              {view.within ? t.calc.within : t.calc.above}
             </StatusMessage>
             <p className="source text-sm text-muted">
-              The example range is from{" "}
-              <Link href="https://www.angi.com/articles/how-much-does-water-heater-installation-cost.htm" target="_blank" rel="noopener">
-                a published national cost guide for water heater replacement
-              </Link>
-              , updated October 16, 2026. The price paid is an example.
+              {t.calc.source(
+                <Link key="guide" href="https://www.angi.com/articles/how-much-does-water-heater-installation-cost.htm" target="_blank" rel="noopener">
+                  {t.calc.sourceLink}
+                </Link>,
+                formatDate(SOURCE_UPDATED, locale, { dateStyle: "long", timeZone: "UTC" }),
+              )}
             </p>
           </Card>
         </div>
 
         <div className="pricing-more mt-12 grid grid-cols-[minmax(0,1fr)] md:mt-16">
           <div className="grid min-w-0 content-start gap-3.5">
-            <h3>What we never charge</h3>
+            <h3>{t.never.title}</h3>
             <ul className="ticks never m-0 grid list-none border-b border-solid border-line p-0">
-              {[
-                "Monthly management fees",
-                "Markups on repair bills",
-                "Fees taken from vendors",
-                "Setup fees",
-                "Lease renewal fees",
-                "Monthly admin fees",
-                "Leasing fees. Our partner realtors find your tenants and bill you directly.",
-              ].map((item) => (
+              {t.never.items.map((item) => (
                 <li
                   key={item}
                   className="grid grid-cols-[auto_minmax(0,1fr)] gap-2.5 border-t border-solid border-line py-4 before:mt-3 before:mr-3 before:h-0 before:w-3 before:border-b-2 before:border-solid before:border-over before:content-['']"
@@ -332,7 +342,7 @@ export default function Pricing() {
         </div>
 
         <div className="faq mt-12 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-7 border-t border-solid border-line pt-8 md:mt-16 md:grid-cols-2 md:pt-12 lg:gap-x-18">
-          {FAQ.map(([q, a]) => (
+          {t.faq.map(([q, a]) => (
             <div key={q} className="grid min-w-0 content-start gap-1.5">
               <h3>{q}</h3>
               <p className="text-muted">{a}</p>

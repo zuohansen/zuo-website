@@ -86,59 +86,6 @@ for (const h of HOMES) {
   HOUSES.push(house);
 }
 
-/** The owner's texts in the hero phone, in order. */
+/** The owner's texts in the hero phone, in order. The texts themselves are in app/i18n/messages/home/hero.ts. */
 export type Quote = { label: string; price: string; best?: boolean };
-export type ThreadItem =
-  | { kind: "day"; text: string }
-  | { kind: "msg"; text: string; time: string; out?: boolean; quotes?: Quote[] };
-
-export const THREAD: ThreadItem[] = [
-  { kind: "day", text: "Monday" },
-  {
-    kind: "msg",
-    text: "Your gutters are due for cleaning before the winter rain. We got 3 quotes, and I checked each one against the published benchmark price for that job in your area, $102 to $174.",
-    quotes: [
-      { label: "Quote A", price: "$100", best: true },
-      { label: "Quote B", price: "$150" },
-      { label: "Quote C", price: "$375" },
-    ],
-    time: "10:02 AM",
-  },
-  { kind: "msg", text: "I recommend quote A: $100, which is $38 under the benchmark. Reply YES to approve.", time: "10:03 AM" },
-  { kind: "msg", text: "YES", time: "10:15 AM", out: true },
-  { kind: "day", text: "Thursday" },
-  {
-    kind: "msg",
-    text: "Done. The gutters and downspouts are clear, and the cleaner sent before-and-after photos, plus photos of the roof. You saved $38 against the benchmark, and you keep $19.",
-    time: "2:30 PM",
-  },
-  { kind: "day", text: "Saturday" },
-  {
-    kind: "msg",
-    text: "Your tenant reported a leak in the living-room ceiling after tonight's storm. We walked them through putting a bucket under it and clearing the area. Nothing is needed from you tonight.",
-    time: "11:40 PM",
-  },
-  { kind: "day", text: "Tuesday" },
-  {
-    kind: "msg",
-    text: "3 roofers inspected the roof and the attic. All 3 traced the leak to a cracked pipe boot, the seal around a vent pipe. The published benchmark price for replacing one is $150 to $450.",
-    quotes: [
-      { label: "Quote A", price: "$200", best: true },
-      { label: "Quote B", price: "$325" },
-      { label: "Quote C", price: "$425" },
-    ],
-    time: "4:05 PM",
-  },
-  {
-    kind: "msg",
-    text: "I recommend quote A: $200 to replace the pipe boot, which is $100 under the benchmark. Reply YES to approve.",
-    time: "4:06 PM",
-  },
-  { kind: "msg", text: "YES", time: "4:20 PM", out: true },
-  { kind: "day", text: "Friday" },
-  {
-    kind: "msg",
-    text: "Fixed. The roofer sent photos from the roof and the attic, and your tenant confirmed the ceiling stayed dry in the next rain. You saved $100 against the benchmark, and you keep $50.",
-    time: "5:45 PM",
-  },
-];
+export type ThreadItem = { day: string } | { text: string; time: string; out?: boolean; quotes?: Quote[] };
